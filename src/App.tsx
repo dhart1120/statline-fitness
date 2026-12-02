@@ -7,10 +7,11 @@ import { Icon, Toast } from './ui/components';
 import { TodayScreen } from './screens/Today';
 import { HistoryScreen } from './screens/History';
 import { SettingsScreen } from './screens/Settings';
+import { PlanScreen } from './screens/plan/PlanScreen';
 import { LogStrength } from './screens/LogStrength';
 import { LogStamina } from './screens/LogStamina';
 
-type Tab = 'today' | 'history' | 'settings';
+type Tab = 'today' | 'history' | 'plan' | 'settings';
 export interface ToastMsg {
   title: string;
   body: string;
@@ -59,6 +60,7 @@ export default function App() {
           <div className="app">
             {tab === 'today' && <TodayScreen {...ctx} onLog={openLog} />}
             {tab === 'history' && <HistoryScreen {...ctx} />}
+            {tab === 'plan' && <PlanScreen {...ctx} />}
             {tab === 'settings' && <SettingsScreen {...ctx} />}
           </div>
           <nav className="tabbar">
@@ -66,6 +68,7 @@ export default function App() {
               [
                 ['today', 'Today', Icon.home()],
                 ['history', 'History', Icon.calendar()],
+                ['plan', 'Plan', Icon.list()],
                 ['settings', 'Settings', Icon.gear()],
               ] as const
             ).map(([id, label, icon]) => (

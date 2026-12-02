@@ -35,8 +35,9 @@ export function LogStamina({
       entries: [],
       cardio: { minutes, activity },
       checklist: checks,
+      staminaPlan: day.stamina,
     }),
-    [minutes, activity, checks, block.id, clock.today, win.state],
+    [minutes, activity, checks, block.id, clock.today, win.state, day.stamina],
   );
   const preview = scoreSession(session, day, state.stamina.base, exercises, []);
 

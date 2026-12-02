@@ -49,6 +49,11 @@ export const Icon = {
       <path d="M3.5 10h17M8 3v4M16 3v4" />
     </svg>
   ),
+  list: (s = 22) => (
+    <svg width={s} height={s} viewBox="0 0 24 24" {...P}>
+      <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth={2.4} />
+    </svg>
+  ),
   gear: (s = 22) => (
     <svg width={s} height={s} viewBox="0 0 24 24" {...P}>
       <circle cx="12" cy="12" r="3" />

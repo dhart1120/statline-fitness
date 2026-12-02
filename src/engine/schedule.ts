@@ -21,10 +21,11 @@ export function blockDays(block: Block): BlockDay[] {
   for (let i = 0; i < block.weeks * 7; i++) {
     const date = addDays(block.startDate, i);
     const weekday = weekdayOf(date);
-    const kind = block.slots[weekday];
+    const { slots, rotation } = scheduleOn(block, date);
+    const kind = slots[weekday];
     const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday, kind };
-    if (kind === 'strength' && block.rotation.length > 0) {
-      const templateId = block.rotation[strengthCount % block.rotation.length]!;
+    if (kind === 'strength' && rotation.length > 0) {
+      const templateId = rotation[strengthCount % rotation.length]!;
       day.template = block.templates[templateId];
       strengthCount++;
     } else if (kind === 'stamina') {
@@ -33,6 +34,30 @@ export function blockDays(block: Block): BlockDay[] {
     days.push(day);
   }
   return days;
+}
+
+/** The slots and rotation in effect on a date (latest schedule change on or before it). */
+export function scheduleOn(block: Block, date: string): { slots: Block['slots']; rotation: string[] } {
+  let current = { slots: block.slots, rotation: block.rotation };
+  for (const change of block.scheduleChanges ?? []) {
+    if (change.from <= date) current = { slots: change.slots, rotation: change.rotation };
+  }
+  return current;
+}
+
+/**
+ * Record a schedule edit. Before the block starts it replaces the base schedule; once running it
+ * takes effect from `from` (normally tomorrow) so past days keep their original meaning.
+ */
+export function withScheduleChange(
+  block: Block,
+  slots: Block['slots'],
+  rotation: string[],
+  from: string,
+): Block {
+  if (from <= block.startDate) return { ...block, slots, rotation, scheduleChanges: [] };
+  const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);
+  return { ...block, scheduleChanges: [...kept, { from, slots, rotation }] };
 }
 
 export function blockDay(block: Block, date: string): BlockDay | undefined {
@@ -45,10 +70,14 @@ export function endDate(block: Block): string {
   return addDays(block.startDate, block.weeks * 7 - 1);
 }
 
-/** Base XP for one full-credit session of a stat: expected XP spread across the block's sessions. */
-export function baseXp(block: Block, stat: Stat): number {
-  const count = blockDays(block).filter((d) => d.kind === stat).length;
-  return count === 0 ? 0 : EXPECTED_XP / count;
+/**
+ * Base XP for one full-credit session of a stat in a given week. Each week gets an equal share
+ * of the block's expected XP, split across that week's sessions — so schedule edits from next
+ * week on never change what past sessions were worth.
+ */
+export function baseXp(block: Block, stat: Stat, week = 0, days: BlockDay[] = blockDays(block)): number {
+  const count = days.filter((d) => d.week === week && d.kind === stat).length;
+  return count === 0 ? 0 : EXPECTED_XP / block.weeks / count;
 }
 
 export function effortForWeek(block: Block, week: number): number | undefined {

@@ -60,7 +60,13 @@ export function LogStrength({
 
   const [draft, setDraft] = useState<Draft>(() => {
     const saved = drafts.load<Draft>();
-    if (saved?.kind === 'strength' && saved.blockId === block.id && saved.windowDate === clock.today) return saved;
+    if (saved?.kind === 'strength' && saved.blockId === block.id && saved.windowDate === clock.today) {
+      // The template may have been edited since the draft was saved.
+      const entries = Object.fromEntries(
+        template.exercises.map((p) => [p.id, saved.entries[p.id] ?? freshEntry(p, p.exerciseId)]),
+      );
+      return { ...saved, entries };
+    }
     return {
       kind: 'strength',
       blockId: block.id,
@@ -80,6 +86,7 @@ export function LogStrength({
     loggedAt: new Date().toISOString(),
     stat: 'strength',
     templateId: template.id,
+    planned: template.exercises,
     outsideWindow: windowInfo(clock, data.profile.windowStart, data.profile.windowEnd).state !== 'open',
     entries: template.exercises.map((p): Entry => {
       const e = draft.entries[p.id]!;

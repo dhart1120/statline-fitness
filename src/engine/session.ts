@@ -63,12 +63,13 @@ export function scoreSession(
   }
 
   if (session.stat === 'stamina') {
-    const target = day.stamina?.targetMin ?? 30;
+    const plan = session.staminaPlan ?? day.stamina;
+    const target = plan?.targetMin ?? 30;
     const minutes = session.cardio?.minutes ?? 0;
     const score = Math.min(1, minutes / target);
-    const max = day.stamina?.maxMin;
+    const max = plan?.maxMin;
     const bonus = max && max > target ? Math.max(0, Math.min(1, (minutes - target) / (max - target))) : 0;
-    const checklist = day.stamina?.checklist ?? [];
+    const checklist = plan?.checklist ?? [];
     const allChecked = checklist.every((item) => session.checklist?.[item]);
     let tier = tierOf(score);
     if (tier === 'full' && !allChecked) tier = 'partial';
@@ -81,7 +82,7 @@ export function scoreSession(
     return { score: did ? 1 : 0, bonus: 0, tier, xp: xpFor(tier, base, 0) };
   }
 
-  const planned = day.template?.exercises ?? [];
+  const planned = session.planned ?? day.template?.exercises ?? [];
   const entries = planned.map((p) => {
     const entry = session.entries.find((e) => e.plannedExerciseId === p.id);
     const exerciseId = entry?.exerciseId ?? p.exerciseId;

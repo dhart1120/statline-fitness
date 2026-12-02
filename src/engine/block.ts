@@ -19,6 +19,7 @@ export interface StatState {
   rank: number;
   /** 0–1 progress toward the next rank (1 at max rank). */
   ring: number;
+  /** Base XP for a session today. */
   base: number;
 }
 
@@ -64,19 +65,21 @@ export function computeBlockState(
   windowEnd = '23:59',
 ): BlockState {
   const sorted = sessions.filter((s) => s.blockId === block.id).sort(chronological);
-  const base: Record<Stat, number> = { strength: baseXp(block, 'strength'), stamina: baseXp(block, 'stamina') };
+  const allDays = blockDays(block);
+  const baseFor = (stat: Stat, week: number) => baseXp(block, stat, week, allDays);
   const xp: Record<Stat, number> = { strength: 0, stamina: 0 };
   const endMin = parseTime(windowEnd);
 
-  const days = blockDays(block).map((day): DayResult => {
+  const days = allDays.map((day): DayResult => {
     if (day.kind === 'rest') return { day, status: 'rest', xp: 0 };
     const stat = day.kind;
+    const base = baseFor(stat, day.week);
     const closed = day.date < clock.today || (day.date === clock.today && clock.minutes > endMin);
 
     let best: DayResult['best'];
     sorted.forEach((session, i) => {
       if (session.windowDate !== day.date || session.stat !== stat) return;
-      const result = scoreSession(session, day, base[stat], exercises, sorted.slice(0, i));
+      const result = scoreSession(session, day, base, exercises, sorted.slice(0, i));
       if (!best || result.xp > best.result.xp) best = { session, result };
     });
 
@@ -87,12 +90,14 @@ export function computeBlockState(
     }
     if (closed) {
       const before = xp[stat];
-      xp[stat] = Math.max(0, before - base[stat] * MISS_PENALTY_FRACTION);
+      xp[stat] = Math.max(0, before - base * MISS_PENALTY_FRACTION);
       return { day, status: 'missed', xp: xp[stat] - before, best };
     }
     return { day, status: day.date === clock.today ? 'open' : 'upcoming', xp: 0, best };
   });
 
-  const stat = (s: Stat): StatState => ({ xp: xp[s], rank: rankFor(xp[s]), ring: ringFor(xp[s]), base: base[s] });
+  // Base for sessions logged today (used by the loggers' live preview).
+  const todayWeek = allDays.find((d) => d.date === clock.today)?.week ?? 0;
+  const stat = (s: Stat): StatState => ({ xp: xp[s], rank: rankFor(xp[s]), ring: ringFor(xp[s]), base: baseFor(s, todayWeek) });
   return { days, strength: stat('strength'), stamina: stat('stamina') };
 }

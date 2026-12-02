@@ -62,6 +62,13 @@ export interface StaminaDay {
   checklist: string[];
 }
 
+/** Schedule edits made mid-block apply from `from` onward; earlier days keep the old schedule. */
+export interface ScheduleChange {
+  from: string;
+  slots: Record<Weekday, SlotKind>;
+  rotation: string[];
+}
+
 export interface Block {
   id: string;
   name: string;
@@ -76,6 +83,7 @@ export interface Block {
   /** Target reps in reserve per week (index 0 = week 1). */
   weeklyEffort: number[];
   notes?: string[];
+  scheduleChanges?: ScheduleChange[];
 }
 
 export interface LoggedSet {
@@ -110,6 +118,10 @@ export interface Session {
   entries: Entry[];
   cardio?: { minutes: number; activity: string };
   checklist?: Record<string, boolean>;
+  /** Snapshot of the template's exercises when logged, so later plan edits don't rescore history. */
+  planned?: PlannedExercise[];
+  /** Snapshot of the cardio day's targets when logged. */
+  staminaPlan?: StaminaDay;
 }
 
 export type Tier = 'none' | 'partial' | 'full';

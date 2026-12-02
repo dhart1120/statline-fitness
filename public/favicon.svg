@@ -1,6 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0d0d10"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#2a2a33" stroke-width="44"/>
-  <path d="M256 106 A150 150 0 1 1 113 302" fill="none" stroke="#f2a7c9" stroke-width="44" stroke-linecap="round"/>
-  <path d="M286 186 L226 266 H270 L240 330 L304 246 H260 Z" fill="#7ee8cf"/>
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="25%" r="85%">
+      <stop offset="0" stop-color="#2a2f52"/>
+      <stop offset="1" stop-color="#0e1022"/>
+    </radialGradient>
+    <linearGradient id="b1" x1="0" x2="1">
+      <stop offset="0" stop-color="#ff8fc8"/>
+      <stop offset="1" stop-color="#c58cff"/>
+    </linearGradient>
+    <linearGradient id="b2" x1="0" x2="1">
+      <stop offset="0" stop-color="#e98cff"/>
+      <stop offset="1" stop-color="#7d8cff"/>
+    </linearGradient>
+    <linearGradient id="b3" x1="0" x2="1">
+      <stop offset="0" stop-color="#8f8cff"/>
+      <stop offset="1" stop-color="#6fe8d0"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-50%" width="140%" height="200%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g filter="url(#glow)">
+    <rect x="124" y="150" width="174" height="52" rx="26" fill="url(#b1)"/>
+    <rect x="124" y="230" width="234" height="52" rx="26" fill="url(#b2)"/>
+    <rect x="124" y="310" width="274" height="52" rx="26" fill="url(#b3)"/>
+  </g>
 </svg>

@@ -203,7 +203,7 @@ function StatCard({
               {last.status === 'missed' ? 'Missed' : 'Partial credit'} · {fmtDate(last.day.date)}
               <small>
                 {last.status === 'missed'
-                  ? `Window closed with no workout. ${Math.round(last.xp)} XP`
+                  ? `Window closed with no workout. ${Math.round(last.xp) === 0 ? 'No XP left to lose.' : `${Math.round(last.xp)} XP`}`
                   : `Under 90% of the plan. +${Math.round(last.xp)} XP`}
               </small>
             </div>

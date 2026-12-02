@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { localDate } from '../engine/dates';
+import { blockDay, withScheduleChange } from '../engine/schedule';
 import type { Block, Exercise, Session } from '../engine/types';
 import { EXERCISES, phase1Block } from './phase1';
 
@@ -42,13 +43,29 @@ function seed(): AppData {
 function load(): AppData {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as AppData;
+    if (raw) {
+      const migrated = migrate(JSON.parse(raw) as AppData);
+      localStorage.setItem(KEY, JSON.stringify(migrated));
+      return migrated;
+    }
   } catch {
     // fall through to seed
   }
   const fresh = seed();
   localStorage.setItem(KEY, JSON.stringify(fresh));
   return fresh;
+}
+
+/** Older sessions predate plan snapshots: freeze them against the plan as it is now. */
+function migrate(d: AppData): AppData {
+  const sessions = d.sessions.map((s) => {
+    if (s.planned || s.staminaPlan) return s;
+    const block = d.blocks.find((b) => b.id === s.blockId);
+    const day = block && blockDay(block, s.windowDate);
+    if (!day) return s;
+    return s.stat === 'strength' ? { ...s, planned: day.template?.exercises } : { ...s, staminaPlan: day.stamina };
+  });
+  return { ...d, sessions };
 }
 
 let data: AppData = load();
@@ -83,6 +100,20 @@ export const store = {
   },
   updateBlock(id: string, patch: Partial<Block>) {
     commit({ ...data, blocks: data.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
+  },
+  /** Schedule edits on a running block take effect tomorrow so today and history keep their meaning. */
+  setSchedule(id: string, slots: Block['slots'], rotation: string[], from: string) {
+    commit({ ...data, blocks: data.blocks.map((b) => (b.id === id ? withScheduleChange(b, slots, rotation, from) : b)) });
+  },
+  saveExercise(exercise: Exercise) {
+    const exists = data.exercises.some((e) => e.id === exercise.id);
+    commit({
+      ...data,
+      exercises: exists ? data.exercises.map((e) => (e.id === exercise.id ? exercise : e)) : [...data.exercises, exercise],
+    });
+  },
+  deleteExercise(id: string) {
+    commit({ ...data, exercises: data.exercises.filter((e) => e.id !== id) });
   },
   reset() {
     commit(seed());

@@ -209,3 +209,79 @@ select {
 .status.recent small { color: inherit; opacity: .75; }
 .rest-card { display: flex; gap: 14px; align-items: center; color: var(--muted); }
 .rest-card b { color: var(--text); font-size: 16px; }
+
+/* Plan editor */
+.num-stepper { display: flex; align-items: center; gap: 4px; background: var(--card-2); border-radius: 10px; padding: 3px; }
+.num-stepper button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; font-size: 18px; }
+.num-stepper button:active { background: var(--line); }
+.num-stepper input { width: 46px; background: none; border: 0; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; padding: 0; }
+.form-row .num-stepper input { width: 46px; text-align: center; padding: 0; background: none; }
+.num-stepper .suffix { color: var(--faint); font-size: 12px; margin-right: 2px; }
+.week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.slot { border: 0; border-radius: 12px; padding: 10px 0; background: var(--card-2); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.slot .wd { font-size: 11px; color: var(--muted); }
+.slot .kind { font-size: 12px; font-weight: 700; }
+.slot.k-strength { background: var(--strength-deep); color: var(--strength); }
+.slot.k-stamina { background: var(--stamina-deep); color: var(--stamina); }
+.slot.k-rest .kind { color: var(--faint); font-weight: 500; }
+.chip.rot { display: inline-flex; align-items: center; gap: 6px; background: var(--strength); }
+.chip-x { border: 0; background: #0002; border-radius: 99px; width: 20px; height: 20px; line-height: 1; padding: 0; color: #111; }
+.chip.on.alt { background: var(--strength); }
+.nav-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: 0; padding: 12px 0; border-top: 1px solid var(--line); text-align: left; font-size: 15px; }
+.nav-row:first-child { border-top: 0; padding-top: 2px; }
+.nav-row .rx { color: var(--muted); white-space: nowrap; }
+.rir-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 220px; }
+.rir { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--faint); }
+.form-row .rir input { width: 38px; text-align: center; padding: 6px 0; color: var(--text); }
+.edit-card .edit-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.edit-card .edit-head select { flex: 1; min-width: 0; font-weight: 600; }
+.edit-card .order { color: var(--faint); font-size: 13px; width: 18px; text-align: center; }
+.edit-card .move { display: flex; gap: 4px; }
+.edit-card .form-row { padding: 8px 0; }
+.alt-block { border-top: 1px solid var(--line); padding: 10px 0; }
+.alt-block .chips { margin-top: 8px; }
+.alt-block .chip { font-size: 13px; padding: 6px 10px; }
+.link.danger { color: var(--bad); margin-top: 6px; }
+.title-input { width: 100%; background: transparent; border: 0; border-bottom: 1px dashed var(--line); font-size: 20px; font-weight: 700; padding: 2px 0; }
+.title-input:focus { outline: none; border-bottom-color: var(--muted); }
+.toggle { width: 48px; height: 28px; border-radius: 99px; border: 0; background: var(--card-2); position: relative; padding: 0; flex-shrink: 0; }
+.toggle .knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.toggle.on { background: var(--strength-deep); }
+.toggle.on .knob { transform: translateX(20px); background: var(--strength); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.list-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.list-row:first-child { border-top: 0; padding-top: 0; }
+.list-add { display: flex; gap: 8px; margin-top: 10px; }
+.list-add input { flex: 1; min-width: 0; background: var(--card-2); border: 0; border-radius: 10px; padding: 9px 10px; }
+.form-row select { max-width: 200px; }
+
+/* Custom select chevron (native one sits flush against the edge) */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239a9aa6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
+}
+
+/* No trailing gap at the bottom of cards */
+.card > :last-child { margin-bottom: 0; }
+.nav-row:last-child { padding-bottom: 2px; }
+.card > .nav-row:only-child { padding: 2px 0; }
+
+/* Collapsible exercise cards in the workout editor */
+.edit-card { padding: 12px 14px; }
+.edit-card .edit-head { margin-bottom: 0; }
+.edit-card.open .edit-head { padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.edit-title { flex: 1; min-width: 0; background: none; border: 0; padding: 4px 0; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.edit-title .name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edit-title .summary { color: var(--muted); font-size: 13px; }
+.edit-card .chevron { width: 32px; color: var(--text); display: grid; place-items: center; }
+.edit-card .form-row:first-of-type { border-top: 0; }
+.edit-card .form-row select { max-width: 210px; font-weight: 600; }
+.card > .form-row:first-child { padding-top: 0; }
+.card > .form-row:last-child { padding-bottom: 0; }
+.form-row.stacked { flex-direction: column; align-items: stretch; gap: 10px; }
+.form-row.stacked .rir-grid { max-width: none; justify-content: flex-start; }

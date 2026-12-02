@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
 import { computeBlockState, rankFor, ringFor } from './block';
 import { addDays, weekdayOf } from './dates';
-import { baseXp, blockDays } from './schedule';
+import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
 import { prescribe, scoreEntry } from './strength';
 import type { Entry, Exercise, PlannedExercise, Session } from './types';
@@ -28,7 +28,7 @@ describe('schedule', () => {
     expect(lifts.map((d) => d.weekday)).toEqual(['mon', 'wed', 'fri', 'mon', 'wed', 'fri']);
   });
 
-  it('spreads 1000 expected XP over 18 sessions per stat', () => {
+  it('splits 1000 expected XP into equal weekly budgets (Phase 1: 1000/18 per session)', () => {
     expect(baseXp(block, 'strength')).toBeCloseTo(1000 / 18);
     expect(baseXp(block, 'stamina')).toBeCloseTo(1000 / 18);
   });
@@ -236,5 +236,89 @@ describe('computeBlockState', () => {
     expect(monDay.best!.result.bonus).toBe(0); // calibration
     expect(friDay.best!.result.bonus).toBeGreaterThan(0); // +1 rep per set on loaded lifts
     expect(friDay.xp).toBeGreaterThan(monDay.xp);
+  });
+});
+
+describe('plan edits do not rewrite history', () => {
+  const tue = addDays(START, 1);
+  const mobility = { '10 min mobility': true };
+
+  it('applies a schedule change only from its date onward', () => {
+    const slots = { ...block.slots, tue: 'rest' as const };
+    const edited = withScheduleChange(block, slots, block.rotation, addDays(START, 7));
+    const days = blockDays(edited);
+    expect(days[1]!.kind).toBe('stamina'); // week 1 Tuesday unchanged
+    expect(days[8]!.kind).toBe('rest'); // week 2 Tuesday changed
+  });
+
+  it('replaces the base schedule when the change starts on or before day 0', () => {
+    const slots = { ...block.slots, tue: 'rest' as const };
+    const edited = withScheduleChange(block, slots, ['B', 'A'], START);
+    expect(edited.scheduleChanges).toEqual([]);
+    expect(blockDays(edited)[0]!.template?.id).toBe('B');
+  });
+
+  it('keeps rotating templates across a rotation change', () => {
+    const edited = withScheduleChange(block, block.slots, ['B'], addDays(START, 7));
+    const lifts = blockDays(edited).filter((d) => d.kind === 'strength').slice(0, 6);
+    expect(lifts.map((d) => d.template?.id)).toEqual(['A', 'B', 'A', 'B', 'B', 'B']);
+  });
+
+  it('scores a stamina session against its snapshot, not the edited plan', () => {
+    const session: Session = {
+      id: 'snap',
+      blockId: block.id,
+      windowDate: tue,
+      loggedAt: `${tue}T08:00:00`,
+      stat: 'stamina',
+      entries: [],
+      cardio: { minutes: 30, activity: 'Bike' },
+      checklist: mobility,
+      staminaPlan: block.staminaDays.tue,
+    };
+    const harder = { ...block, staminaDays: { ...block.staminaDays, tue: { ...block.staminaDays.tue!, targetMin: 60 } } };
+    const state = computeBlockState(harder, [session], ex, { today: tue, minutes: 600 });
+    expect(state.days[1]!.status).toBe('full');
+  });
+
+  it('scores a strength session against its planned snapshot', () => {
+    const dayA = block.templates.A!;
+    const session: Session = {
+      id: 'snapA',
+      blockId: block.id,
+      windowDate: START,
+      loggedAt: `${START}T07:00:00`,
+      stat: 'strength',
+      templateId: 'A',
+      planned: dayA.exercises,
+      entries: dayA.exercises.map((p) => ({
+        plannedExerciseId: p.id,
+        exerciseId: p.exerciseId,
+        swap: 'none',
+        sets: Array.from({ length: p.sets }, () =>
+          ex[p.exerciseId]!.type === 'timed_hold' ? { seconds: p.min } : { load: 50, reps: p.min },
+        ),
+      })),
+    };
+    // Add a new exercise to Day A after the fact.
+    const extra: PlannedExercise = { id: 'A7', exerciseId: 'db-curl', sets: 2, min: 10, max: 12 };
+    const edited = { ...block, templates: { ...block.templates, A: { ...dayA, exercises: [...dayA.exercises, extra] } } };
+    const state = computeBlockState(edited, [session], ex, { today: START, minutes: 600 });
+    expect(state.days[0]!.best!.result.score).toBe(1);
+  });
+});
+
+describe('weekly XP budgets', () => {
+  it('does not change past session values when later weeks gain sessions', () => {
+    const edited = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 7));
+    expect(baseXp(edited, 'strength', 0)).toBeCloseTo(1000 / 18);
+    expect(baseXp(edited, 'strength', 1)).toBeCloseTo(1000 / 6 / 4);
+  });
+
+  it('still totals 1000 XP for perfect attendance after a schedule change', () => {
+    const edited = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 7));
+    const days = blockDays(edited);
+    const total = days.filter((d) => d.kind === 'strength').reduce((sum, d) => sum + baseXp(edited, 'strength', d.week, days), 0);
+    expect(total).toBeCloseTo(1000);
   });
 });

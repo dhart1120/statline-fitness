@@ -32,6 +32,8 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
    they touch.
 5. **Pacing is plan-independent.** Rank thresholds are a % of each block's expected
    XP, so a 3-day and a 6-day plan rank at the same pace.
+6. **Edits never rewrite history.** Logged sessions keep a snapshot of the plan they were
+   done against; schedule changes apply from tomorrow; XP budgets are per week.
 
 ---
 
@@ -47,7 +49,7 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 | **Session** | One logged workout inside a window. |
 | **Entry** | One exercise within a session (with its sets). |
 | **Expected XP** | XP for full credit on every scheduled session of a stat, excluding bonuses. Fixed at **1000 per stat per block**. |
-| **Base XP** | Expected XP ÷ number of scheduled sessions for that stat. |
+| **Base XP** | That week's share of expected XP (1000 ÷ weeks) ÷ that week's scheduled sessions for the stat. |
 
 ---
 
@@ -297,6 +299,32 @@ missed windows.
 
 ---
 
+## 10a. Plan editing
+
+The **Plan** tab edits the active block:
+
+- **Weekly schedule** — tap a weekday to cycle Lift → Cardio → Rest. Before the block starts
+  this replaces the base schedule; once running it is stored as a `ScheduleChange` effective
+  **tomorrow**, so today and past days keep their meaning.
+- **Lift rotation** — ordered list of workouts that strength days cycle through.
+- **Workouts (templates)** — rename; add, remove, reorder exercises; sets, rep/seconds range,
+  ramp-up prompt, superset-with-next, and alternatives (same movement pattern).
+  Workouts in any rotation can't be deleted.
+- **Cardio days** — target minutes, optional bonus cap, note, activities, required checklist.
+- **Block** — length in weeks and target reps in reserve per week.
+- **Exercise library** — add/edit exercises (logging type, equipment, movement pattern,
+  per-hand, heaviest available, hold step). Exercises used in a workout or a logged session
+  can't be deleted.
+
+**History safety.** Each session stores `planned` (strength) or `staminaPlan` (cardio): the plan
+as it was when logged. Scoring uses the snapshot, so editing a workout never changes past scores.
+Sessions saved before snapshots existed are back-filled on load.
+
+**Weekly XP budgets.** Base XP is `EXPECTED_XP / weeks / sessionsThatWeek`, so adding or
+removing sessions in later weeks can't change what earlier sessions earned, and perfect
+attendance still totals 1000. Known edge: a mid-week edit can shift base XP for earlier days in
+that same block-week, and changing block length rescales every week's budget.
+
 ## 11. Screens (v1)
 
 1. **Today** — both rings (rank + progress), today's window status and countdown,
@@ -305,7 +333,7 @@ missed windows.
    skip per exercise; superset grouping; warm-up toggle; finish → score + XP summary.
 3. **Block** — calendar of the block: each day credited / partial / missed / upcoming;
    XP curve vs. the 90% target line.
-4. **Plan editor** — create/edit blocks, templates, exercises, stamina days.
+4. **Plan** — schedule, rotation, workouts, cardio days, block length/effort, exercise library (§10a).
 5. **Progress** — per-exercise load/rep history, block history with final ranks,
    achievements.
 6. **Settings** — profile, bodyweight, window times, sign-out.
