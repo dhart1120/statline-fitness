@@ -327,3 +327,4 @@ select {
   background: linear-gradient(90deg, rgba(255, 143, 200, .16), rgba(126, 232, 207, .12)); color: var(--text); }
 .streak svg { color: #ffb36b; flex-shrink: 0; filter: drop-shadow(0 0 6px rgba(255, 179, 107, .5)); }
 .streak small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 2px; }
+.app-title { background: linear-gradient(90deg, #ff8fc8, #c58cff 55%, #6fe8d0); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: -.01em; }

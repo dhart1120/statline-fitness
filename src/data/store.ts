@@ -26,6 +26,7 @@ export interface AppData {
  * v1 persists to localStorage. All access goes through this module so it can be swapped
  * for Firestore (with offline persistence) without touching screens.
  */
+// Storage keys keep the app's original name so existing data still loads.
 const KEY = 'fitness-rank:v1';
 
 function seed(): AppData {

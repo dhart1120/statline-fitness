@@ -1,4 +1,4 @@
-# Fitness Rank — Design Spec (v0.1)
+# Statline — Design Spec (v0.1)
 
 > Working title. A real-life workout tracker with game-style ranks, inspired by the
 > "workout window + ranked stats + XP ring" loop from open-world game fitness apps.

@@ -1,4 +1,4 @@
-# Fitness Rank
+# Statline
 
 A workout tracker with game-style ranks: daily workout windows, separate Strength and Cardio
 ranks (1/4 → 4/4 per training block), and XP rings that fill from progressive overload.

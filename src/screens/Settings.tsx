@@ -10,7 +10,7 @@ export function SettingsScreen({ data, block }: AppCtx) {
     const blob = new Blob([store.exportJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `fitness-rank-${localDate()}.json`;
+    a.download = `statline-${localDate()}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };

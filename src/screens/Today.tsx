@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AppCtx } from '../App';
+import { APP_NAME } from '../appName';
 import { chronological, computeBlockState, currentStreak, type DayResult, type StatState } from '../engine/block';
 import { weekdayOf } from '../engine/dates';
 import { blockDay, effortForWeek, endDate } from '../engine/schedule';
@@ -50,7 +51,7 @@ export function TodayScreen({
   return (
     <>
       <header className="header">
-        <h1>{data.profile.name}</h1>
+        <h1 className="app-title">{APP_NAME}</h1>
         <div className="avatar">{data.profile.name.slice(0, 1).toUpperCase()}</div>
       </header>
 

@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'Fitness Rank',
-        short_name: 'Rank',
+        name: 'Statline',
+        short_name: 'Statline',
         description: 'Workout windows, ranked stats, and XP rings for real training.',
         theme_color: '#0d0d10',
         background_color: '#0d0d10',
