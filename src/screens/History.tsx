@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { AppCtx, LogTarget } from '../App';
 import { chronological, computeBlockState, exerciseHistory, type DayResult, type StatState } from '../engine/block';
 import { scoreSession } from '../engine/session';
+import { weekdayOf } from '../engine/dates';
+import { endDate } from '../engine/schedule';
 import { EXPECTED_XP, RANK_THRESHOLDS } from '../engine/constants';
 import { store } from '../data/store';
 import { Icon, rankLabel } from '../ui/components';
@@ -19,30 +21,39 @@ const STATUS_LABEL: Record<DayResult['status'], string> = {
 };
 
 const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
 const WD_INDEX: Record<string, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
 
 export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget) => void }) {
   const { data, clock, exercises } = ctx;
   const [mode, setMode] = useState<'calendar' | 'exercises'>('calendar');
   const [blockId, setBlockId] = useState(ctx.block.id);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ date: string; blockId: string } | null>(null);
+  const [month, setMonth] = useState(() => ({ y: Number(clock.today.slice(0, 4)), m: Number(clock.today.slice(5, 7)) - 1 }));
   const [exerciseId, setExerciseId] = useState<string | null>(null);
   const scrollTop = () => window.scrollTo(0, 0);
 
   const started = data.blocks.filter((b) => b.status !== 'planned').sort((a, b) => b.startDate.localeCompare(a.startDate));
   const block = started.find((b) => b.id === blockId) ?? ctx.block;
-  const state = block.id === ctx.block.id ? ctx.state : computeBlockState(block, data.sessions, exercises, clock, data.profile.windowEnd);
-  const selected = selectedDate ? state.days.find((d) => d.day.date === selectedDate) : undefined;
+  const stateOf = (b: Block) =>
+    b.id === ctx.block.id ? ctx.state : computeBlockState(b, data.sessions, exercises, clock, data.profile.windowEnd);
+  const state = stateOf(block);
 
-  if (selected) {
+  // Every scheduled day across all started plans, by date (later plans win a shared boundary day).
+  const byDate = new Map<string, { d: DayResult; block: Block }>();
+  for (const b of [...started].reverse()) for (const d of stateOf(b).days) byDate.set(d.day.date, { d, block: b });
+  const picked = selected && byDate.get(selected.date);
+
+  if (picked) {
     return (
       <DayDetail
-        d={selected}
-        block={block}
+        d={picked.d}
+        block={picked.block}
         ctx={ctx}
         onLog={onLog}
         onClose={() => {
-          setSelectedDate(null);
+          setSelected(null);
           scrollTop();
         }}
       />
@@ -73,16 +84,35 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
     );
   }
 
-  // Align the grid to Monday-start weeks.
-  const lead = state.days[0] ? WD_INDEX[state.days[0].day.weekday]! : 0;
-  const cells: (DayResult | null)[] = [...Array(lead).fill(null), ...state.days];
+  // Month grid, Monday-start weeks.
+  const first = `${month.y}-${pad2(month.m + 1)}-01`;
+  const daysInMonth = new Date(Date.UTC(month.y, month.m + 1, 0)).getUTCDate();
+  const lead = WD_INDEX[weekdayOf(first)]!;
+  const dates = Array.from({ length: daysInMonth }, (_, i) => `${first.slice(0, 8)}${pad2(i + 1)}`);
+  const shift = (delta: number) =>
+    setMonth(({ y, m }) => ({ y: y + Math.floor((m + delta) / 12), m: (((m + delta) % 12) + 12) % 12 }));
+  const todayY = Number(clock.today.slice(0, 4));
+  const years = [...started.map((b) => Number(b.startDate.slice(0, 4))), ...started.map((b) => Number(endDate(b).slice(0, 4))), todayY, month.y];
+  const yearOptions = Array.from({ length: Math.max(...years) - Math.min(...years) + 1 }, (_, i) => Math.min(...years) + i);
+  const onTodayMonth = clock.today.startsWith(first.slice(0, 8));
 
   return (
     <>
       {header}
       <div className="card">
         {started.length > 1 ? (
-          <select value={block.id} onChange={(e) => setBlockId(e.target.value)} aria-label="Plan" style={{ width: '100%' }}>
+          <select
+            value={block.id}
+            onChange={(e) => {
+              setBlockId(e.target.value);
+              // Show the plan's last month with activity: today if it's running, else its final month.
+              const b = started.find((x) => x.id === e.target.value)!;
+              const shown = clock.today < endDate(b) && clock.today >= b.startDate ? clock.today : endDate(b);
+              setMonth({ y: Number(shown.slice(0, 4)), m: Number(shown.slice(5, 7)) - 1 });
+            }}
+            aria-label="Plan"
+            style={{ width: '100%' }}
+          >
             {started.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name} · {fmtDate(b.startDate)}
@@ -104,6 +134,36 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
       </div>
 
       <div className="card">
+        <div className="cal-nav">
+          <button className="btn ghost small" onClick={() => shift(-1)} aria-label="Previous month">
+            {Icon.back(16)}
+          </button>
+          <select value={month.m} onChange={(e) => setMonth((x) => ({ ...x, m: Number(e.target.value) }))} aria-label="Month">
+            {MONTHS.map((name, i) => (
+              <option key={name} value={i}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select value={month.y} onChange={(e) => setMonth((x) => ({ ...x, y: Number(e.target.value) }))} aria-label="Year">
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost small next" onClick={() => shift(1)} aria-label="Next month">
+            {Icon.back(16)}
+          </button>
+        </div>
+        {!onTodayMonth && (
+          <button
+            className="link cal-today"
+            onClick={() => setMonth({ y: todayY, m: Number(clock.today.slice(5, 7)) - 1 })}
+          >
+            Back to today
+          </button>
+        )}
         <div className="cal" style={{ marginBottom: 6 }}>
           {WD.map((d, i) => (
             <div className="wd" key={i}>
@@ -112,26 +172,43 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
           ))}
         </div>
         <div className="cal">
-          {cells.map((c, i) =>
-            c ? (
+          {Array.from({ length: lead }, (_, i) => (
+            <div key={`pad${i}`} className="day out" />
+          ))}
+          {dates.map((date) => {
+            const hit = byDate.get(date);
+            const isToday = date === clock.today;
+            const num = <span className="num">{Number(date.slice(8))}</span>;
+            if (!hit) {
+              return (
+                <div key={date} className={`day none ${isToday ? 'today' : ''}`} aria-label={isToday ? 'Today' : undefined}>
+                  {num}
+                </div>
+              );
+            }
+            const c = hit.d;
+            return (
               <button
-                key={c.day.date}
-                className={`day k-${c.day.kind} s-${c.status} ${c.day.date === clock.today ? 'today' : ''}`}
-                onClick={() => { setSelectedDate(c.day.date); scrollTop(); }}
+                key={date}
+                className={`day k-${c.day.kind} s-${c.status} ${isToday ? 'today' : ''}`}
+                aria-label={isToday ? `Today, ${fmtDate(date)}` : fmtDate(date)}
+                onClick={() => {
+                  setSelected({ date, blockId: hit.block.id });
+                  scrollTop();
+                }}
               >
-                {Number(c.day.date.slice(8))}
+                {num}
                 {c.day.kind !== 'rest' && <span className="dot" />}
               </button>
-            ) : (
-              <div key={`pad${i}`} className="day out" />
-            ),
-          )}
+            );
+          })}
         </div>
         <div className="legend">
           <span><i style={{ background: 'var(--strength)' }} />Strength</span>
           <span><i style={{ background: 'var(--stamina)' }} />Cardio</span>
           <span><i style={{ boxShadow: 'inset 0 0 0 2px var(--warn)' }} />Partial</span>
           <span><i style={{ background: '#3a1f22' }} />Missed</span>
+          <span><i className="legend-today" />Today</span>
         </div>
       </div>
     </>

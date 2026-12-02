@@ -135,3 +135,30 @@ export function lastNote(exerciseId: string, sessions: Session[]): { date: strin
   }
   return found;
 }
+
+export interface Streak {
+  /** Planned workouts in a row with credit (full or partial). */
+  count: number;
+  /** Date of the first workout in the streak. */
+  since: string;
+}
+
+/**
+ * Consecutive planned workout days with credit, counting back from today. Rest days and days
+ * outside any plan don't break it; neither does today while its window is still open.
+ * Pass the days of every plan (later plans win a shared date).
+ */
+export function currentStreak(days: DayResult[], today: string): Streak | undefined {
+  const sorted = days.filter((d) => d.day.kind !== 'rest' && d.day.date <= today).sort((a, b) => b.day.date.localeCompare(a.day.date));
+  let count = 0;
+  let since = '';
+  for (const d of sorted) {
+    if (d.status === 'full' || d.status === 'partial') {
+      count++;
+      since = d.day.date;
+    } else if (d.status === 'open' || d.status === 'upcoming') {
+      continue; // today, not done yet
+    } else break;
+  }
+  return count > 0 ? { count, since } : undefined;
+}

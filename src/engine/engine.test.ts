@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
-import { computeBlockState, exerciseHistory, lastNote, rankFor, ringFor } from './block';
+import { computeBlockState, currentStreak, exerciseHistory, lastNote, rankFor, ringFor, type DayResult } from './block';
 import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
@@ -406,5 +406,30 @@ describe('multiple blocks', () => {
     b.entries[1]!.note = '   ';
     expect(lastNote('leg-press', [b, a])).toEqual({ date: addDays(START, 7), note: 'seat 5, felt easy' });
     expect(lastNote(a.entries[1]!.exerciseId, [a, b])).toBeUndefined();
+  });
+});
+
+describe('streak', () => {
+  const day = (date: string, status: DayResult['status'], kind: 'strength' | 'stamina' | 'rest' = 'strength'): DayResult =>
+    ({ day: { date, kind }, status, xp: 0, base: 0 }) as unknown as DayResult;
+
+  it('counts credited workouts back from today, skipping rest days and an open today', () => {
+    const days = [
+      day('2026-12-01', 'missed'),
+      day('2026-12-02', 'full'),
+      day('2026-12-03', 'rest', 'rest'),
+      day('2026-12-04', 'partial', 'stamina'),
+      day('2026-12-05', 'full'),
+      day('2026-12-06', 'open'),
+    ];
+    expect(currentStreak(days, '2026-12-06')).toEqual({ count: 3, since: '2026-12-02' });
+  });
+
+  it('is undefined right after a miss', () => {
+    expect(currentStreak([day('2026-12-01', 'full'), day('2026-12-02', 'missed')], '2026-12-03')).toBeUndefined();
+  });
+
+  it('ignores future days', () => {
+    expect(currentStreak([day('2026-12-01', 'full'), day('2026-12-09', 'upcoming')], '2026-12-02')).toEqual({ count: 1, since: '2026-12-01' });
   });
 });

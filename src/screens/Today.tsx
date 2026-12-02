@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AppCtx } from '../App';
-import { chronological, type DayResult, type StatState } from '../engine/block';
+import { chronological, computeBlockState, currentStreak, type DayResult, type StatState } from '../engine/block';
 import { weekdayOf } from '../engine/dates';
 import { blockDay, effortForWeek, endDate } from '../engine/schedule';
 import { prescriptionsFor } from '../engine/session';
@@ -31,6 +31,14 @@ export function TodayScreen({
   const beforeStart = clock.today < block.startDate;
   const afterEnd = clock.today > endDate(block);
 
+  // Streak runs across every started plan's scheduled days.
+  const allDays = new Map<string, DayResult>();
+  for (const b of data.blocks.filter((x) => x.status !== 'planned').sort((a, c) => a.startDate.localeCompare(c.startDate))) {
+    const days = b.id === block.id ? state.days : computeBlockState(b, data.sessions, exercises, clock, data.profile.windowEnd).days;
+    for (const d of days) allDays.set(d.day.date, d);
+  }
+  const streak = currentStreak([...allDays.values()], clock.today);
+
   const nextFor = (stat: Stat) => state.days.find((d) => d.day.date > clock.today && d.day.kind === stat)?.day;
   const nextAny = state.days.find((d) => d.day.date > clock.today && d.day.kind !== 'rest')?.day;
 
@@ -49,6 +57,16 @@ export function TodayScreen({
       <div className="section-label">
         {headline} · {fmtDate(clock.today)}
       </div>
+
+      {streak && streak.count >= 2 && (
+        <div className="streak">
+          {Icon.flame(22)}
+          <div>
+            {streak.count} workouts in a row
+            <small>Every planned workout since {fmtDate(streak.since)}. Keep it going!</small>
+          </div>
+        </div>
+      )}
 
       {(['strength', 'stamina'] as const).map((stat) => (
         <StatCard

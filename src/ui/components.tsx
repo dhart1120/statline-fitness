@@ -22,6 +22,12 @@ export const Icon = {
       <path d="M9.6 21 12 16.7l2.4 4.3z" fill="currentColor" strokeWidth={1} />
     </svg>
   ),
+  flame: (s = 20) => (
+    <svg width={s} height={s} viewBox="0 0 24 24" {...P}>
+      <path d="M12 22c4 0 7-2.8 7-7 0-3.5-2.2-6-4.2-8.3-.4 2-1.4 3.3-2.8 3.8.4-3.2-.8-6.2-3.5-8.5C8.3 6 5 8.8 5 15c0 4.2 3 7 7 7Z" />
+      <path d="M12 22c-1.7 0-3-1.2-3-3 0-1.9 1.4-3 3-4.8 1.6 1.8 3 2.9 3 4.8 0 1.8-1.3 3-3 3Z" />
+    </svg>
+  ),
   clock: (s = 20) => (
     <svg width={s} height={s} viewBox="0 0 24 24" {...P}>
       <circle cx="12" cy="12" r="9" />
