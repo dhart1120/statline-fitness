@@ -3,6 +3,7 @@ import { addDays, localDate } from '../engine/dates';
 import { blockDay, endDate, scheduleOn, withScheduleChange } from '../engine/schedule';
 import type { Block, Exercise, Session } from '../engine/types';
 import { EXERCISES, phase1Block } from './phase1';
+import { cloudEnabled } from './firebase';
 
 export interface Profile {
   name: string;
@@ -23,17 +24,17 @@ export interface AppData {
 }
 
 /**
- * v1 persists to localStorage. All access goes through this module so it can be swapped
- * for Firestore (with offline persistence) without touching screens.
+ * All reads and writes go through this module. Where data is saved is up to the backend: this
+ * browser's localStorage (local-only mode) or Firestore (signed in; see cloud.ts).
  */
 // Storage keys keep the app's original name so existing data still loads.
 const KEY = 'fitness-rank:v1';
 
-function seed(): AppData {
+export function seed(name = 'Athlete'): AppData {
   const block = phase1Block(localDate());
   return {
     version: 1,
-    profile: { name: 'Athlete', windowStart: '04:00', windowEnd: '23:59' },
+    profile: { name, windowStart: '04:00', windowEnd: '23:59' },
     exercises: EXERCISES,
     blocks: [block],
     activeBlockId: block.id,
@@ -58,7 +59,7 @@ function load(): AppData {
 }
 
 /** Older sessions predate plan snapshots: freeze them against the plan as it is now. */
-function migrate(d: AppData): AppData {
+export function migrate(d: AppData): AppData {
   const sessions = d.sessions.map((s) => {
     if (s.planned || s.staminaPlan) return s;
     const block = d.blocks.find((b) => b.id === s.blockId);
@@ -87,13 +88,32 @@ export function blockPhase(block: Block, today: string): BlockPhase {
   return 'running';
 }
 
-let data: AppData = load();
+/** Saves a change. Gets the previous and next state so it can write only what changed. */
+export interface Backend {
+  persist(prev: AppData, next: AppData): void;
+}
+const localBackend: Backend = { persist: (_prev, next) => localStorage.setItem(KEY, JSON.stringify(next)) };
+/** Signed out in cloud mode: nothing to save to. */
+export const nullBackend: Backend = { persist: () => {} };
+
+// In cloud mode the real data arrives after sign-in (see cloud.ts).
+let backend: Backend = cloudEnabled ? nullBackend : localBackend;
+let data: AppData = cloudEnabled ? seed() : load();
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
 
 function commit(next: AppData) {
+  const prev = data;
   data = next;
-  localStorage.setItem(KEY, JSON.stringify(next));
-  listeners.forEach((l) => l());
+  backend.persist(prev, next);
+  notify();
+}
+
+/** Swap in data that's already saved (e.g. a Firestore snapshot) and where future changes go. */
+export function setData(next: AppData, nextBackend: Backend) {
+  data = next;
+  backend = nextBackend;
+  notify();
 }
 
 export function useAppData(): AppData {
@@ -177,7 +197,7 @@ export const store = {
     commit({ ...data, blocks: data.blocks.filter((b) => b.id !== id) });
   },
   reset() {
-    commit(seed());
+    commit(seed(data.profile.name));
   },
   exportJson: () => JSON.stringify(data, null, 2),
 };

@@ -8,7 +8,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'apple-touch-icon-180x180.png'],
+      workbox: {
+        // Firebase Hosting's reserved paths (the Google sign-in handler) must reach the network.
+        navigateFallbackDenylist: [/^\/__\//],
+      },
       manifest: {
         name: 'Statline',
         short_name: 'Statline',

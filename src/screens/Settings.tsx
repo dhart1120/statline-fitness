@@ -1,6 +1,7 @@
 import type { AppCtx } from '../App';
 import { localDate } from '../engine/dates';
 import { store } from '../data/store';
+import { cloudEnabled, currentUser, signOut } from '../data/firebase';
 
 export function SettingsScreen({ data, block }: AppCtx) {
   const p = data.profile;
@@ -20,6 +21,24 @@ export function SettingsScreen({ data, block }: AppCtx) {
       <header className="header">
         <h1>Settings</h1>
       </header>
+
+      {cloudEnabled && (
+        <>
+          <div className="section-label">Account</div>
+          <div className="card">
+            <div className="detail-row" style={{ paddingTop: 0 }}>
+              <span>Signed in as</span>
+              <span>{currentUser()?.email}</span>
+            </div>
+            <button
+              className="btn ghost small"
+              onClick={() => confirm('Sign out? Your data stays in your account.') && signOut()}
+            >
+              Sign out
+            </button>
+          </div>
+        </>
+      )}
 
       <div className="section-label">Profile</div>
       <div className="card">
@@ -108,7 +127,9 @@ export function SettingsScreen({ data, block }: AppCtx) {
       <div className="section-label">Data</div>
       <div className="card">
         <p className="note" style={{ marginTop: 0 }}>
-          Stored on this device for now. Cloud sync (Firebase) comes next.
+          {cloudEnabled
+            ? 'Saved to your account and synced across your devices. Works offline and catches up when you’re back online.'
+            : 'Stored in this browser only (local mode).'}
         </p>
         <div className="ex-tools">
           <button className="btn ghost small" onClick={download}>
