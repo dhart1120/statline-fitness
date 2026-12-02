@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import { EXERCISES, phase1Block } from '../data/phase1';
+import { computeBlockState, rankFor, ringFor } from './block';
+import { addDays, weekdayOf } from './dates';
+import { baseXp, blockDays } from './schedule';
+import { tierOf, xpFor } from './session';
+import { prescribe, scoreEntry } from './strength';
+import type { Entry, Exercise, PlannedExercise, Session } from './types';
+
+const ex = Object.fromEntries(EXERCISES.map((e) => [e.id, e])) as Record<string, Exercise>;
+const START = '2026-12-07'; // a Monday
+const block = phase1Block(START);
+
+const legPress: PlannedExercise = { id: 'A1', exerciseId: 'leg-press', sets: 3, min: 10, max: 12 };
+const sets = (load: number, ...reps: number[]) => reps.map((r) => ({ load, reps: r }));
+const entry = (exerciseId: string, s: Entry['sets'], extra: Partial<Entry> = {}): Entry => ({
+  plannedExerciseId: 'A1',
+  exerciseId,
+  swap: 'none',
+  sets: s,
+  ...extra,
+});
+
+describe('schedule', () => {
+  it('rotates templates A/B/A then B/A/B across Mon/Wed/Fri', () => {
+    const lifts = blockDays(block).filter((d) => d.kind === 'strength').slice(0, 6);
+    expect(lifts.map((d) => d.template?.id)).toEqual(['A', 'B', 'A', 'B', 'A', 'B']);
+    expect(lifts.map((d) => d.weekday)).toEqual(['mon', 'wed', 'fri', 'mon', 'wed', 'fri']);
+  });
+
+  it('spreads 1000 expected XP over 18 sessions per stat', () => {
+    expect(baseXp(block, 'strength')).toBeCloseTo(1000 / 18);
+    expect(baseXp(block, 'stamina')).toBeCloseTo(1000 / 18);
+  });
+
+  it('computes weekdays from dates', () => {
+    expect(weekdayOf(START)).toBe('mon');
+    expect(weekdayOf(addDays(START, 6))).toBe('sun');
+  });
+});
+
+describe('prescribe (double progression)', () => {
+  it('calibrates with no history', () => {
+    const rx = prescribe(legPress, ex['leg-press']!);
+    expect(rx).toMatchObject({ kind: 'calibration', targets: [10, 10, 10] });
+  });
+
+  it('flags a weight jump but keeps the last weight for the user to raise', () => {
+    const rx = prescribe(legPress, ex['leg-press']!, entry('leg-press', sets(180, 12, 12, 12)));
+    expect(rx).toMatchObject({ kind: 'jump', load: 180, targets: [10, 10, 10], last: [12, 12, 12] });
+  });
+
+  it('asks to match last time otherwise', () => {
+    const rx = prescribe(legPress, ex['leg-press']!, entry('leg-press', sets(180, 12, 11, 10)));
+    expect(rx).toMatchObject({ kind: 'progress', load: 180, targets: [12, 11, 10] });
+  });
+
+  it('ignores warm-up sets', () => {
+    const last = entry('leg-press', [{ load: 90, reps: 12, warmup: true }, ...sets(180, 12, 12, 12)]);
+    expect(prescribe(legPress, ex['leg-press']!, last)).toMatchObject({ kind: 'jump', load: 180 });
+  });
+
+  it('switches to rep progression at equipment max', () => {
+    const bench: PlannedExercise = { id: 'A2', exerciseId: 'db-bench', sets: 3, min: 8, max: 12 };
+    const rx = prescribe(bench, ex['db-bench']!, entry('db-bench', sets(75, 12, 12, 12)));
+    expect(rx).toMatchObject({ kind: 'progress', load: 75, atMax: true });
+  });
+});
+
+describe('scoreEntry', () => {
+  const lp = ex['leg-press']!;
+
+  it('gives full bonus when every set goes heavier, by any amount the user chose', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)));
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(190, 10, 10, 10)), rx)).toEqual({ score: 1, bonus: 1 });
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(185, 10, 10, 10)), rx)).toEqual({ score: 1, bonus: 1 });
+  });
+
+  it('gives partial jump bonus for the share of sets that went heavier', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)));
+    const r = scoreEntry(legPress, lp, entry('leg-press', [{ load: 190, reps: 10 }, ...sets(180, 12, 12)]), rx);
+    expect(r).toEqual({ score: 1, bonus: 1 / 3 });
+  });
+
+  it('gives no jump bonus for staying at the same weight', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)));
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)), rx)).toEqual({ score: 1, bonus: 0 });
+  });
+
+  it('gives no jump bonus if the heavier weight drops below the rep range', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)));
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(200, 9, 8, 8)), rx).bonus).toBe(0);
+  });
+
+  it('gives a quarter bonus per extra rep, capped at 1', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 10, 10, 10)));
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(180, 11, 10, 10)), rx).bonus).toBe(0.25);
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)), rx).bonus).toBe(1);
+  });
+
+  it('does not count reps above the range toward work or bonus', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 12, 12, 11)));
+    const r = scoreEntry(legPress, lp, entry('leg-press', sets(180, 20, 20, 12)), rx);
+    expect(r.bonus).toBe(0.25);
+  });
+
+  it('scores half a workout as half', () => {
+    const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 10, 10, 10)));
+    expect(scoreEntry(legPress, lp, entry('leg-press', sets(180, 10, 5)), rx).score).toBeCloseTo(0.5);
+  });
+
+  it('scores a skipped exercise as zero', () => {
+    const rx = prescribe(legPress, lp);
+    expect(scoreEntry(legPress, lp, entry('leg-press', [], { skipped: true }), rx)).toEqual({ score: 0, bonus: 0 });
+  });
+
+  it('scores a one-day swap as completion with no bonus', () => {
+    const rx = prescribe(legPress, ex['smith-squat']!);
+    const r = scoreEntry(legPress, ex['smith-squat']!, entry('smith-squat', sets(95, 12, 12, 12), { swap: 'oneDay' }), rx);
+    expect(r).toEqual({ score: 1, bonus: 0 });
+  });
+
+  it('lets timed holds progress by seconds (5 s = one unit)', () => {
+    const plank: PlannedExercise = { id: 'A6', exerciseId: 'plank', sets: 2, min: 30, max: 45 };
+    const p = ex['plank']!;
+    const rx = prescribe(plank, p, entry('plank', [{ seconds: 30 }, { seconds: 30 }]));
+    expect(scoreEntry(plank, p, entry('plank', [{ seconds: 40 }, { seconds: 30 }]), rx)).toEqual({ score: 1, bonus: 0.5 });
+  });
+});
+
+describe('tiers and ranks', () => {
+  it('maps scores to tiers at 70% and 90%', () => {
+    expect(tierOf(0.69)).toBe('none');
+    expect(tierOf(0.7)).toBe('partial');
+    expect(tierOf(0.9)).toBe('full');
+  });
+
+  it('caps session XP at 1.5x base', () => {
+    expect(xpFor('full', 100, 1)).toBe(150);
+    expect(xpFor('partial', 100, 1)).toBe(25);
+    expect(xpFor('none', 100, 1)).toBe(0);
+  });
+
+  it('ranks at 300 / 600 / 900', () => {
+    expect([0, 299, 300, 600, 899, 900, 1200].map(rankFor)).toEqual([1, 1, 2, 3, 3, 4, 4]);
+    expect(ringFor(450)).toBeCloseTo(0.5);
+    expect(ringFor(950)).toBe(1);
+  });
+});
+
+describe('computeBlockState', () => {
+  let n = 0;
+  const staminaSession = (date: string, minutes: number, checklist: Record<string, boolean>): Session => ({
+    id: `s${n++}`,
+    blockId: block.id,
+    windowDate: date,
+    loggedAt: `${date}T08:00:00`,
+    stat: 'stamina',
+    entries: [],
+    cardio: { minutes, activity: 'Bike' },
+    checklist,
+  });
+  const tue = addDays(START, 1);
+  const allMobility = { '10 min mobility': true };
+
+  it('starts everyone at rank 1 with nothing logged', () => {
+    const state = computeBlockState(block, [], ex, { today: START, minutes: 600 });
+    expect(state.strength).toMatchObject({ xp: 0, rank: 1 });
+    expect(state.days[0]!.status).toBe('open');
+  });
+
+  it('credits a full stamina session with a time bonus', () => {
+    const state = computeBlockState(block, [staminaSession(tue, 40, allMobility)], ex, { today: tue, minutes: 600 });
+    expect(state.stamina.xp).toBeCloseTo(baseXp(block, 'stamina') * 1.5);
+    expect(state.days[1]!.status).toBe('full');
+  });
+
+  it('caps stamina at partial when the checklist is incomplete', () => {
+    const state = computeBlockState(block, [staminaSession(tue, 30, {})], ex, { today: tue, minutes: 600 });
+    expect(state.days[1]!.status).toBe('partial');
+  });
+
+  it('charges a miss once the window closes, flooring XP at 0', () => {
+    const state = computeBlockState(block, [], ex, { today: addDays(START, 2), minutes: 600 });
+    expect(state.days[0]!.status).toBe('missed');
+    expect(state.days[1]!.status).toBe('missed');
+    expect(state.strength.xp).toBe(0);
+  });
+
+  it('subtracts one base for a miss after earning XP', () => {
+    const sat = addDays(START, 5);
+    const nextTue = addDays(START, 8);
+    const sessions = [
+      staminaSession(tue, 30, allMobility),
+      staminaSession(addDays(START, 3), 20, {
+        'TRX rows — 2 easy sets': true,
+        'Push-ups — 2 easy sets': true,
+        'Planks — 2 easy sets': true,
+      }),
+    ];
+    const state = computeBlockState(block, sessions, ex, { today: nextTue, minutes: 600 });
+    const base = baseXp(block, 'stamina');
+    expect(state.days.find((d) => d.day.date === sat)!.status).toBe('missed');
+    expect(state.stamina.xp).toBeCloseTo(base); // 2 × base − 1 × base
+  });
+
+  it('ignores sessions logged outside the window', () => {
+    const s = { ...staminaSession(tue, 40, allMobility), outsideWindow: true };
+    const state = computeBlockState(block, [s], ex, { today: tue, minutes: 600 });
+    expect(state.stamina.xp).toBe(0);
+  });
+
+  it('uses earlier sessions as strength history for progression bonuses', () => {
+    const mon = START;
+    const fri = addDays(START, 4); // Day A again
+    const dayA = block.templates.A!;
+    const full = (date: string, bump: number): Session => ({
+      id: `str-${date}`,
+      blockId: block.id,
+      windowDate: date,
+      loggedAt: `${date}T07:00:00`,
+      stat: 'strength',
+      templateId: 'A',
+      entries: dayA.exercises.map((p) => ({
+        plannedExerciseId: p.id,
+        exerciseId: p.exerciseId,
+        swap: 'none',
+        sets: Array.from({ length: p.sets }, () =>
+          ex[p.exerciseId]!.type === 'timed_hold' ? { seconds: p.min } : { load: 50, reps: p.min + bump },
+        ),
+      })),
+    });
+    const state = computeBlockState(block, [full(mon, 0), full(fri, 1)], ex, { today: fri, minutes: 600 });
+    const monDay = state.days[0]!;
+    const friDay = state.days[4]!;
+    expect(monDay.best!.result.bonus).toBe(0); // calibration
+    expect(friDay.best!.result.bonus).toBeGreaterThan(0); // +1 rep per set on loaded lifts
+    expect(friDay.xp).toBeGreaterThan(monDay.xp);
+  });
+});

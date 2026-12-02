@@ -1,0 +1,436 @@
+# Fitness Rank — Design Spec (v0.1)
+
+> Working title. A real-life workout tracker with game-style ranks, inspired by the
+> "workout window + ranked stats + XP ring" loop from open-world game fitness apps.
+
+Status: **draft for review** · Last updated: 2026-12-02
+
+---
+
+## 1. Concept
+
+You follow a **training block** (e.g. a 6-week plan). Every scheduled day has a
+**workout window**. Training inside the window earns XP for one of two stats:
+
+- **Strength** ← lifting sessions
+- **Stamina** ← cardio sessions (scored on time)
+
+Each stat has a **rank from 1/4 to 4/4** shown as a ring. Every block starts at 1/4.
+Reaching **4/4 means you executed the block well** (≥ 90% of the block's expected XP).
+Missing a window costs XP and can drop a rank. Beating your previous numbers
+(progressive overload) earns bonus XP, which is also how you recover from a miss.
+
+Long-term progress lives in **block history** (final ranks per block), **real lift
+progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
+
+### Design principles
+1. **Compete with last week's you.** Targets come from your own previous performance.
+2. **Slack, not loopholes.** ~90% of target = full credit; half a workout = nothing.
+3. **Reward progression, not junk volume.** Bonuses come from the plan's progression
+   rule (more reps in range, earned weight jumps), not raw extra sets.
+4. **Plans are firm, life is not.** Swaps are allowed and isolated to the exercise
+   they touch.
+5. **Pacing is plan-independent.** Rank thresholds are a % of each block's expected
+   XP, so a 3-day and a 6-day plan rank at the same pace.
+
+---
+
+## 2. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Block** | A plan with a fixed length (weeks), schedule, templates, and progression rules. Ranks reset per block. |
+| **Template** | A named workout (Day A, Day B) — an ordered list of planned exercises. |
+| **Slot** | A scheduled weekday with a kind: `strength`, `stamina`, or `rest`. |
+| **Rotation** | The order templates cycle through strength slots (e.g. `[A, B]` → A/B/A, B/A/B). |
+| **Window** | The time range on a scheduled day in which a session must be logged. |
+| **Session** | One logged workout inside a window. |
+| **Entry** | One exercise within a session (with its sets). |
+| **Expected XP** | XP for full credit on every scheduled session of a stat, excluding bonuses. Fixed at **1000 per stat per block**. |
+| **Base XP** | Expected XP ÷ number of scheduled sessions for that stat. |
+
+---
+
+## 3. Blocks & schedule
+
+A block defines:
+
+- `name`, `startDate`, `weeks`
+- `slots`: weekday → `strength` | `stamina` | `rest`
+- `rotation`: list of template ids for strength slots
+- `templates`: exercises with sets, rep range (or time range), progression rule
+- `staminaDays`: per weekday, target minutes, optional max minutes, checklist items
+- `weeklyEffort`: target reps-in-reserve (RIR) by week (informational in v1)
+- `unlocks`: milestone rules (see §9)
+
+**Template assignment.** The *k*-th strength slot of the block (0-indexed across all
+weeks) uses `rotation[k % rotation.length]`. With Mon/Wed/Fri slots and rotation
+`[A, B]` this naturally yields A/B/A, then B/A/B.
+
+**Windows.** Each non-rest day has a window, default **04:00–23:59 local time**,
+configurable per user (and optionally per weekday). Rest days have no window and
+no penalty.
+
+**Block lifecycle.** `planned` → `active` → `completed` | `ended_early`.
+Only one active block at a time. The next block can be queued (e.g. Phase 2).
+
+---
+
+## 4. Exercise model
+
+Exercises live in a user library and are referenced by templates.
+
+| Field | Notes |
+|---|---|
+| `name` | "DB bench press" |
+| `type` | `weighted_reps` · `bodyweight_reps` · `timed_hold` · `cardio_time` |
+| `equipment` | `dumbbell` · `barbell` · `machine` · `cable` · `kettlebell` · `bodyweight` · `cardio_machine` |
+| `movementPattern` | `squat` · `hinge` · `lunge` · `h_push` · `h_pull` · `v_push` · `v_pull` · `core` · `arms` · `carry` · `cardio` · `mobility` — used to suggest swaps |
+| `perHand` | true for dumbbells: logged load is per hand |
+| `increment` | progression unit for holds (seconds, default 5 s) and bodyweight moves (reps). Not used to pick weights: on a weight-up day the user chooses the new load. |
+| `maxLoad` | optional equipment cap (e.g. DBs 75 lb, fixed barbells 110 lb) |
+
+**Planned exercise** (inside a template): `exerciseId`, `sets`, `repMin`, `repMax`
+(or `secMin`/`secMax`), `alternatives` (e.g. "Dead bug **or** cable crunch"),
+`supersetGroup` (entries sharing a group are logged together), `rampUpSets`
+(prompt for warm-ups on the first lift).
+
+**Set** (logged): `reps` | `seconds`, `load` (lb), `rir` (optional), `warmup` (bool).
+Warm-up sets never count toward scoring.
+
+---
+
+## 5. Scoring
+
+All scoring is a **pure, deterministic function** of the block definition and the
+logged sessions, so it can be unit-tested and recomputed at any time.
+
+### 5.1 Strength — per exercise
+
+Uses **double progression**. For a planned exercise with `sets = n`,
+range `[repMin, repMax]`, and the **last non-swap performance of that exercise in this
+block**:
+
+**Prescription (today's target)**
+- **No history** (calibration): target = `n × repMin` reps at the weight you choose.
+- **Last time every working set hit `repMax`** → *weight jump earned* ("▲ weight up"):
+  the app shows last time's sets and pre-fills **last time's load** — the user decides how much
+  to add (the app can't know the gym's plate/dumbbell options). Target reps = `repMin` per set.
+- **Otherwise**: target = same load, match last time's reps per set.
+
+**Exercise score** `e = actualWork / targetWork`, capped at 1.0, where
+`work = Σ (reps × load)` over working sets (load = 1 for bodyweight; seconds instead
+of reps for holds). Reps above `repMax` don't count toward work unless the exercise is
+at `maxLoad`.
+
+**Exercise bonus** `b ∈ [0, 1]` (only when not calibrating and not a swap):
+- Weight-up day: every set ≥ `repMin`, none lighter than last time → **b = share of sets that went heavier** (all heavier = 1.0, by any amount)
+- Otherwise, extra reps vs last time at the same load → **b = 0.25 per extra rep**, max 1.0
+- At `maxLoad`, reps above `repMax` count as extra reps (progression by reps)
+
+**Skipped exercise** → `e = 0`, `b = 0`.
+
+### 5.2 Strength — per session
+
+- **Session score** `s = mean(e)` over the template's planned exercises (equal weight).
+- **Session bonus** `B = mean(b)`.
+
+### 5.3 Stamina — per session
+
+- `s = minutes / targetMin` (capped at 1.0)
+- If the day has a `maxMin`: `B = clamp((minutes − targetMin) / (maxMin − targetMin), 0, 1)`.
+  Otherwise `B = 0` (easy days are not meant to be pushed).
+- **Checklist** items (mobility, easy circuit) are required for full credit: if any are
+  unchecked, the tier is capped at **Partial**. They earn no XP themselves.
+
+### 5.4 Tiers
+
+| Session score `s` | Tier | XP |
+|---|---|---|
+| < 0.70 | **No credit** — treated as a missed window | miss penalty (§5.5) |
+| 0.70 – 0.899 | **Partial** — window saved | `0.25 × base` |
+| ≥ 0.90 | **Full** | `base + base × BONUS_RATE × B` |
+
+Bonus only applies at the Full tier. With `BONUS_RATE = 0.5`, a session is worth at most
+`1.5 × base` — this is the per-window XP cap.
+
+### 5.5 Misses
+
+A scheduled window that ends with no credited session (none logged, or No credit):
+**`−base` XP** to that day's stat. Combined with the forfeited session, a miss is
+effectively a swing of 2 sessions. XP floors at 0.
+
+Missed windows are evaluated **lazily on app open**: every scheduled day between the
+last evaluation and yesterday (window closed) with no credited session gets a miss
+entry. No server needed.
+
+### 5.6 XP → rank
+
+Per stat, per block, XP is the sum of ledger entries (session XP + misses).
+
+| Rank | XP threshold | % of expected |
+|---|---|---|
+| 1/4 | 0 | — |
+| 2/4 | 300 | 30% |
+| 3/4 | 600 | 60% |
+| 4/4 | 900 | 90% |
+
+Rank is derived from current XP, so it can go **down** after misses. The ring shows
+progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
+
+### 5.7 Pacing check — Phase 1 (6 weeks)
+
+- 18 strength sessions → base ≈ **55.6 XP**; 18 stamina sessions → base ≈ **55.6 XP**
+- Perfect attendance, no bonuses → 1000 XP → 4/4 (with 100 XP of slack)
+- One missed lift → −111 → 889 → just under 4/4; recoverable with ~2 sessions' worth
+  of bonus spread over the block (e.g. a few weight jumps)
+- Two misses → 778 → 4/4 needs strong, consistent progression
+
+### 5.8 Tunable constants
+
+| Constant | Default |
+|---|---|
+| `EXPECTED_XP` | 1000 |
+| `RANK_THRESHOLDS` | 0 / 300 / 600 / 900 |
+| `TIER_NO_CREDIT_BELOW` | 0.70 |
+| `TIER_FULL_AT` | 0.90 |
+| `PARTIAL_XP_FRACTION` | 0.25 |
+| `BONUS_RATE` | 0.5 |
+| `BONUS_PER_EXTRA_REP` | 0.25 |
+| `MISS_PENALTY_FRACTION` | 1.0 (× base) |
+| `DEFAULT_WINDOW` | 04:00–23:59 local |
+
+---
+
+## 6. Changes & swaps
+
+| Situation | Behavior |
+|---|---|
+| **One-day swap** (machine broken, DB instead of barbell) | Pick a replacement — suggested from the same `movementPattern`. Scored as completion (`n × repMin` at chosen load), `b = 0`. The original exercise's history is untouched; the replacement builds its own history. |
+| **Permanent swap** mid-block | Replace the planned exercise for the rest of the block. The new exercise gets one calibration session. |
+| **Alternatives** in template ("dead bug or cable crunch") | Either counts as on-plan; each keeps separate history. |
+| **Skip an exercise** | Scores 0 in the session average. |
+| **Off-plan workout** in a scheduled window | Counts as the session: Full tier with base XP only (`B = 0`) if completed, so the window is saved but staying on plan pays more. |
+| **Workout on a rest day** | Logged for history, 0 XP, no penalty. |
+| **Multiple sessions in one window** | Only the best-scoring one counts. |
+| **End block early** | Ranks are recorded as-is in history; next block starts at 1/4. |
+| **Edit a past session** | Allowed; XP/ranks are recomputed from the ledger. |
+
+---
+
+## 7. Effort (RIR)
+
+The plan sets a target RIR per week (Phase 1: 3 for weeks 1–3, 2 for weeks 4–6).
+Each set can optionally log RIR. In v1 this is **display only** (show target, show
+logged). Later: a weight jump only counts toward bonus if logged at ≥ target RIR −1,
+to discourage grinding to failure.
+
+---
+
+## 8. Equipment limits
+
+When a weight jump is earned but the last load is already `maxLoad`, the app shows **"Max load reached"**
+and switches that exercise to rep progression (reps above `repMax` count as extra reps).
+Later: suggest a harder variation (e.g. goblet squat → Smith squat).
+
+---
+
+## 9. Unlocks & achievements
+
+Rules attached to exercises, evaluated after each session, persisting across blocks.
+
+- **Exercise unlock** — e.g. *Lat pulldown: 12 clean reps at ≥ bodyweight* →
+  unlock **Negative pull-ups** (requires `bodyweightLb` in profile).
+- **Block achievements** — "Perfect attendance", "4/4 Strength", "First weight jump".
+- **Lifetime** — "10 blocks completed", "Bench +20 lb".
+
+Unlocked exercises become available in the plan editor; the app can suggest adding
+them to the current or next block.
+
+---
+
+## 10. Data model (Firestore)
+
+All data under the signed-in user. Offline persistence enabled.
+
+```
+users/{uid}
+  displayName, bodyweightLb, timezone, units ('lb'),
+  windowStart ('04:00'), windowEnd ('23:59'),
+  lastEvaluatedDate
+
+users/{uid}/exercises/{exerciseId}
+  name, type, equipment, movementPattern, perHand, increment, maxLoad?
+
+users/{uid}/blocks/{blockId}
+  name, status, startDate, weeks,
+  slots: { mon: 'strength', tue: 'stamina', ..., sun: 'rest' },
+  rotation: ['A', 'B'],
+  templates: { A: { name, exercises: [PlannedExercise] }, B: {...} },
+  staminaDays: { tue: { targetMin, maxMin?, activities[], checklist[] }, ... },
+  weeklyEffort: [3,3,3,2,2,2],
+  finalRanks?: { strength, stamina }          // set on completion
+
+users/{uid}/blocks/{blockId}/sessions/{sessionId}
+  windowDate ('2026-12-07'), loggedAt, stat ('strength'|'stamina'),
+  templateId?, offPlan (bool),
+  entries: [{ plannedExerciseId, exerciseId, swap ('none'|'oneDay'|'permanent'),
+              skipped, sets: [{ reps?, seconds?, load?, rir?, warmup }] }],
+  cardio?: { minutes, activity }, checklist?: { [item]: bool },
+  // derived, cached for display:
+  score, tier, bonus, xp
+
+users/{uid}/blocks/{blockId}/ledger/{entryId}
+  date, stat, amount, reason ('session'|'miss'), sessionId?
+
+users/{uid}/achievements/{achievementId}
+  unlockedAt, blockId?, detail
+```
+
+The ledger is the source of truth for XP and can be fully rebuilt from sessions and
+missed windows.
+
+> **v0.1 implementation note:** the first pass stores data in localStorage behind a small store
+> module (`src/data/store.ts`) and derives the ledger in memory from sessions on every render
+> (`computeBlockState`), so no ledger collection or lazy miss evaluation is needed yet. Firestore
+> replaces the store module next.
+
+---
+
+## 11. Screens (v1)
+
+1. **Today** — both rings (rank + progress), today's window status and countdown,
+   today's prescription ("Day A: Leg press 3×10 @ 190 ↑"), Start button.
+2. **Log session** — exercise-by-exercise set entry, pre-filled with targets; swap /
+   skip per exercise; superset grouping; warm-up toggle; finish → score + XP summary.
+3. **Block** — calendar of the block: each day credited / partial / missed / upcoming;
+   XP curve vs. the 90% target line.
+4. **Plan editor** — create/edit blocks, templates, exercises, stamina days.
+5. **Progress** — per-exercise load/rep history, block history with final ranks,
+   achievements.
+6. **Settings** — profile, bodyweight, window times, sign-out.
+
+---
+
+## 12. Tech stack
+
+- **React + TypeScript + Vite**
+- **vite-plugin-pwa** — installable, offline app shell
+- **Firebase**: Hosting, Auth (Google sign-in), Firestore (offline persistence)
+- **Scoring engine**: framework-free TS module (`src/engine/`), unit tested with Vitest
+- **Later**: Cloud Functions + Firebase Cloud Messaging for window reminders
+  (requires the Blaze plan; iOS web push requires the app installed to Home Screen,
+  iOS 16.4+)
+
+---
+
+## 13. Scope
+
+### v1 (MVP)
+- Google sign-in, Firestore sync, installable PWA, offline logging
+- Block + template editor; Phase 1 seeded as a sample
+- Strength logging with double-progression prescriptions
+- Stamina logging (minutes + checklist)
+- Scoring, tiers, misses (lazy evaluation), XP ledger, rings and ranks
+- One-day swaps, skips, off-plan sessions
+- Block history
+
+### Later
+- Push notifications (window opening / closing reminders)
+- Unlocks & achievements
+- RIR-gated bonuses
+- Equipment-max variation suggestions
+- Starter plan library
+- Health data import (heart rate zones for stamina)
+- Rest timer between sets
+
+---
+
+## 14. Sample block — Phase 1
+
+```yaml
+name: Phase 1
+weeks: 6
+slots: { mon: strength, tue: stamina, wed: strength, thu: stamina,
+         fri: strength, sat: stamina, sun: rest }
+rotation: [A, B]            # Mon/Wed/Fri → A/B/A, then B/A/B
+weeklyEffort: [3, 3, 3, 2, 2, 2]   # target reps in reserve
+restBetweenSetsSec: [90, 180]
+
+templates:
+  A:
+    name: Day A
+    exercises:
+      - { exercise: Leg press,          sets: 3, reps: [10, 12], rampUpSets: [1, 2] }
+      - { exercise: DB bench press,     sets: 3, reps: [8, 12] }
+      - { exercise: Seated cable row,   sets: 3, reps: [10, 12] }
+      - { exercise: DB Romanian deadlift, sets: 3, reps: [10, 12] }
+      - { exercise: Cable face pull,    sets: 2, reps: [12, 15] }
+      - { exercise: Plank,              sets: 2, seconds: [30, 45] }
+  B:
+    name: Day B
+    exercises:
+      - { exercise: Goblet squat,       sets: 3, reps: [8, 12], rampUpSets: [1, 2] }
+      - { exercise: Multipress shoulder press, sets: 3, reps: [8, 12] }
+      - { exercise: Lat pulldown,       sets: 3, reps: [10, 12] }
+      - { exercise: Seated leg curl,    sets: 3, reps: [10, 12] }
+      - { exercise: DB curl,            sets: 2, reps: [12, 12], supersetGroup: 1 }
+      - { exercise: Cable triceps pushdown, sets: 2, reps: [12, 12], supersetGroup: 1 }
+      - { exercise: Dead bug, alternatives: [Cable crunch], sets: 2, reps: [10, 12] }
+
+staminaDays:
+  tue: { targetMin: 30, maxMin: 40, activities: [Bike, Incline treadmill],
+         note: "Zone 2 — able to talk in full sentences",
+         checklist: [10 min mobility] }
+  thu: { targetMin: 20, activities: [Bike, Elliptical],
+         checklist: [TRX rows 2 easy sets, Push-ups 2 easy sets, Planks 2 easy sets] }
+  sat: { targetMin: 30, activities: [Rower, Walk],
+         checklist: [Hip mobility, Shoulder mobility] }
+
+exerciseLibrary:
+  - { name: Leg press,        type: weighted_reps, equipment: machine,  pattern: squat,  increment: 10 }
+  - { name: DB bench press,   type: weighted_reps, equipment: dumbbell, pattern: h_push, increment: 5, perHand: true, maxLoad: 75 }
+  - { name: Seated cable row, type: weighted_reps, equipment: cable,    pattern: h_pull, increment: 5 }
+  - { name: DB Romanian deadlift, type: weighted_reps, equipment: dumbbell, pattern: hinge, increment: 5, perHand: true, maxLoad: 75 }
+  - { name: Cable face pull,  type: weighted_reps, equipment: cable,    pattern: h_pull, increment: 5 }
+  - { name: Plank,            type: timed_hold,    equipment: bodyweight, pattern: core, increment: 5 }
+  - { name: Goblet squat,     type: weighted_reps, equipment: dumbbell, pattern: squat,  increment: 5, maxLoad: 75 }
+  - { name: Multipress shoulder press, type: weighted_reps, equipment: machine, pattern: v_push, increment: 5 }
+  - { name: Lat pulldown,     type: weighted_reps, equipment: cable,    pattern: v_pull, increment: 5 }
+  - { name: Seated leg curl,  type: weighted_reps, equipment: machine,  pattern: hinge,  increment: 5 }
+  - { name: DB curl,          type: weighted_reps, equipment: dumbbell, pattern: arms,   increment: 5, perHand: true, maxLoad: 75 }
+  - { name: Cable triceps pushdown, type: weighted_reps, equipment: cable, pattern: arms, increment: 5 }
+  - { name: Dead bug,         type: bodyweight_reps, equipment: bodyweight, pattern: core }
+  - { name: Cable crunch,     type: weighted_reps, equipment: cable,    pattern: core,   increment: 5 }
+
+unlocks:
+  - when: { exercise: Lat pulldown, reps: 12, loadAtLeast: bodyweight }
+    unlock: Negative pull-ups
+  - when: { block: Phase 2, note: "if shoulders feel fine" }
+    unlock: Dips            # manual unlock
+
+notes:
+  - "Fixed barbells top out at 110 lb; leg press, goblet squat, and DB RDL are the leg loaders. Smith squat later."
+  - "Ignore tire flip, battle ropes, slam balls for now — occasional finishers later."
+
+next: Phase 2 — Push/Pull/Legs ×2 (to be defined)
+```
+
+> Increments for machines and cables are guesses — confirm during the week-1
+> calibration sessions and adjust in the exercise library.
+
+---
+
+## 15. Open questions
+
+1. **Moving a day.** Allow swapping two days within the same week (e.g. lift Tuesday,
+   cardio Monday) without a miss? Proposed: yes, up to 1–2 swaps per week.
+2. **Session weighting.** Equal weight per exercise, or weight compounds (leg press,
+   bench) higher than accessories (curls, face pulls)?
+3. **Superset scoring.** Score superset members as separate exercises (current
+   proposal) or as one combined entry?
+4. **Partial tier on stamina.** 15 of 20 minutes = 75% → Partial. OK, or should easy
+   days be all-or-nothing?
+5. **Window defaults.** Whole day (04:00–23:59) or a tighter personal window
+   (e.g. 05:00–09:00) for more game-like pressure?
+6. **App name.**

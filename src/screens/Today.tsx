@@ -1,0 +1,238 @@
+import type { AppCtx } from '../App';
+import { chronological, type DayResult, type StatState } from '../engine/block';
+import { weekdayOf } from '../engine/dates';
+import { blockDay, effortForWeek, endDate } from '../engine/schedule';
+import { prescriptionsFor } from '../engine/session';
+import type { Stat } from '../engine/types';
+import { windowInfo, type WindowInfo } from '../data/useClock';
+import { Icon, Ring, RxTag, rankLabel, rxText } from '../ui/components';
+
+const WD_LONG: Record<string, string> = { sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
+
+export function fmtDate(date: string) {
+  const [, m, d] = date.split('-').map(Number) as [number, number, number];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${WD_LONG[weekdayOf(date)]} ${months[m - 1]} ${d}`;
+}
+
+export function TodayScreen({ data, block, exercises, state, clock, onLog }: AppCtx & { onLog: (s: Stat) => void }) {
+  const today = blockDay(block, clock.today);
+  const todayResult = state.days.find((d) => d.day.date === clock.today);
+  const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
+  const beforeStart = clock.today < block.startDate;
+  const afterEnd = clock.today > endDate(block);
+
+  const nextFor = (stat: Stat) => state.days.find((d) => d.day.date > clock.today && d.day.kind === stat)?.day;
+  const nextAny = state.days.find((d) => d.day.date > clock.today && d.day.kind !== 'rest')?.day;
+
+  const headline = beforeStart
+    ? `Starts ${fmtDate(block.startDate)}`
+    : afterEnd
+      ? 'Block complete'
+      : `${block.name} · Week ${(today?.week ?? 0) + 1} of ${block.weeks}`;
+  return (
+    <>
+      <header className="header">
+        <h1>{data.profile.name}</h1>
+        <div className="avatar">{data.profile.name.slice(0, 1).toUpperCase()}</div>
+      </header>
+
+      <div className="section-label">
+        {headline} · {fmtDate(clock.today)}
+      </div>
+
+      {(['strength', 'stamina'] as const).map((stat) => (
+        <StatCard
+          key={stat}
+          stat={stat}
+          s={state[stat]}
+          today={todayResult}
+          win={win}
+          next={nextFor(stat)}
+          last={[...state.days].reverse().find((d) => d.day.date < clock.today && d.day.kind === stat)}
+          active={!beforeStart && !afterEnd}
+          onLog={() => onLog(stat)}
+        />
+      ))}
+
+      {(today?.kind === 'rest' || beforeStart || afterEnd) && (
+        <>
+          <div className="section-label">Today’s plan</div>
+          <div className="card rest-card">
+            {Icon.clock(28)}
+            <div>
+              <b>{afterEnd ? 'Block complete' : beforeStart ? 'Block hasn’t started' : 'Rest day'}</b>
+              <p className="note" style={{ margin: '4px 0 0' }}>
+                {afterEnd
+                  ? 'Nothing left to do in this block.'
+                  : `Nothing scheduled today — rest and recover.${nextAny ? ` Next up: ${fmtDate(nextAny.date)} · ${nextAny.template?.name ?? 'Cardio'}.` : ''}`}
+              </p>
+            </div>
+          </div>
+        </>
+      )}
+
+      {today && today.kind !== 'rest' && !beforeStart && (
+        <>
+          <div className="section-label">
+            Today’s plan
+            {today.kind === 'strength' && effortForWeek(block, today.week) !== undefined &&
+              ` · leave ${effortForWeek(block, today.week)} reps in the tank`}
+          </div>
+          <div className="card">
+            {today.kind === 'strength' && today.template && (
+              <StrengthPlan ctx={{ data, block, exercises, state, clock }} />
+            )}
+            {today.kind === 'stamina' && today.stamina && (
+              <>
+                <div className="plan-item">
+                  <span>{today.stamina.activities.join(' / ')}</span>
+                  <span className="rx">
+                    {today.stamina.targetMin}
+                    {today.stamina.maxMin ? `–${today.stamina.maxMin}` : ''} min
+                  </span>
+                </div>
+                {today.stamina.checklist.map((c) => (
+                  <div className="plan-item" key={c}>
+                    <span>{c}</span>
+                    <span className="rx">required</span>
+                  </div>
+                ))}
+                {today.stamina.note && <p className="note">{today.stamina.note}</p>}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function StrengthPlan({ ctx }: { ctx: AppCtx }) {
+  const { block, exercises, data, clock } = ctx;
+  const day = blockDay(block, clock.today)!;
+  const prior = data.sessions.filter((s) => s.blockId === block.id && s.windowDate < clock.today).sort(chronological);
+  const rxs = prescriptionsFor(day, exercises, prior);
+  return (
+    <>
+      <div className="note" style={{ marginBottom: 6 }}>{day.template!.name}</div>
+      {day.template!.exercises.map((p) => {
+        const ex = exercises[p.exerciseId]!;
+        return (
+          <div className="plan-item" key={p.id}>
+            <span>
+              {ex.name}
+              <RxTag rx={rxs[p.id]} />
+            </span>
+            <span className="rx">{rxText(p, ex, rxs[p.id])}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function StatCard({
+  stat,
+  s,
+  today,
+  win,
+  next,
+  last,
+  active,
+  onLog,
+}: {
+  stat: Stat;
+  s: StatState;
+  today: DayResult | undefined;
+  win: WindowInfo;
+  next: DayResult['day'] | undefined;
+  /** Most recent past scheduled day for this stat. */
+  last: DayResult | undefined;
+  active: boolean;
+  onLog: () => void;
+}) {
+  const color = stat === 'strength' ? 'var(--strength)' : 'var(--stamina)';
+  const isToday = active && today?.day.kind === stat;
+  const done = isToday && (today.status === 'full' || today.status === 'partial');
+
+  let status;
+  if (done) {
+    status = (
+      <div className="status">
+        <div>
+          {today.status === 'full' ? 'Workout complete.' : 'Partial credit — window saved.'}
+          <small>Rest and recover. +{Math.round(today.xp)} XP</small>
+        </div>
+        {Icon.clock()}
+      </div>
+    );
+  } else if (isToday && today.status === 'missed') {
+    status = (
+      <div className="status" style={{ color: 'var(--bad)' }}>
+        <div>
+          Window missed.
+          <small>{Math.round(today.xp)} XP</small>
+        </div>
+      </div>
+    );
+  } else if (isToday && win.state !== 'closed') {
+    status = (
+      <>
+        <div className="status window">
+          <div className="row">
+            <span>Workout window</span>
+            {Icon.hourglass()}
+          </div>
+          <div className="bar">
+            <div style={{ width: `${win.remaining * 100}%` }} />
+          </div>
+          <small style={{ marginTop: 8 }}>{win.label}</small>
+        </div>
+        <button className={`btn block ${stat}`} onClick={onLog} disabled={win.state !== 'open'}>
+          {stat === 'strength' ? `Start ${today.day.template?.name ?? 'workout'}` : 'Log cardio'}
+        </button>
+      </>
+    );
+  } else {
+    status = (
+      <>
+        {last && (last.status === 'missed' || last.status === 'partial') && (
+          <div className={`status recent ${last.status}`}>
+            <div>
+              {last.status === 'missed' ? 'Missed' : 'Partial credit'} · {fmtDate(last.day.date)}
+              <small>
+                {last.status === 'missed'
+                  ? `Window closed with no workout. ${Math.round(last.xp)} XP`
+                  : `Under 90% of the plan. +${Math.round(last.xp)} XP`}
+              </small>
+            </div>
+          </div>
+        )}
+        <div className="status">
+          <div>
+            {next ? `Next: ${fmtDate(next.date)}` : 'No more sessions this block.'}
+            <small>{next?.template ? next.template.name : next ? 'Cardio' : ''}</small>
+          </div>
+          {Icon.clock()}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className={`card ${stat} ${isToday && !done ? 'focus' : ''}`}>
+      <div className="stat-top">
+        <div>
+          <div className="stat-title">{stat === 'strength' ? 'Strength Workout' : 'Cardio Workout'}</div>
+          <div className="stat-level">{rankLabel(s.rank)}</div>
+          <div className="stat-xp">{Math.round(s.xp)} / 1000 XP</div>
+        </div>
+        <Ring progress={s.ring} color={color}>
+          {stat === 'strength' ? Icon.dumbbell(22) : Icon.bolt(20)}
+        </Ring>
+      </div>
+      {status}
+    </div>
+  );
+}

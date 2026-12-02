@@ -1,0 +1,98 @@
+import { MAX_RANK, MISS_PENALTY_FRACTION, RANK_THRESHOLDS } from './constants';
+import { parseTime } from './dates';
+import { baseXp, blockDays, type BlockDay } from './schedule';
+import { scoreSession, type SessionResult } from './session';
+import type { Block, Exercise, Session, Stat } from './types';
+
+export type DayStatus = 'rest' | 'upcoming' | 'open' | 'full' | 'partial' | 'missed';
+
+export interface DayResult {
+  day: BlockDay;
+  status: DayStatus;
+  /** XP change from this day (negative for a miss). */
+  xp: number;
+  best?: { session: Session; result: SessionResult };
+}
+
+export interface StatState {
+  xp: number;
+  rank: number;
+  /** 0–1 progress toward the next rank (1 at max rank). */
+  ring: number;
+  base: number;
+}
+
+export interface BlockState {
+  days: DayResult[];
+  strength: StatState;
+  stamina: StatState;
+}
+
+export function rankFor(xp: number): number {
+  let rank = 1;
+  for (let r = 1; r < RANK_THRESHOLDS.length; r++) if (xp >= RANK_THRESHOLDS[r]!) rank = r + 1;
+  return rank;
+}
+
+export function ringFor(xp: number): number {
+  const rank = rankFor(xp);
+  if (rank >= MAX_RANK) return 1;
+  const lo = RANK_THRESHOLDS[rank - 1]!;
+  const hi = RANK_THRESHOLDS[rank]!;
+  return (xp - lo) / (hi - lo);
+}
+
+export const chronological = (a: Session, b: Session) =>
+  a.windowDate === b.windowDate ? a.loggedAt.localeCompare(b.loggedAt) : a.windowDate.localeCompare(b.windowDate);
+
+export interface Clock {
+  /** Local date 'YYYY-MM-DD'. */
+  today: string;
+  /** Minutes since local midnight. */
+  minutes: number;
+}
+
+/**
+ * Derive the whole XP ledger for a block from its sessions. Days whose window has closed with no
+ * credited session count as misses. XP floors at 0 as it accumulates.
+ */
+export function computeBlockState(
+  block: Block,
+  sessions: Session[],
+  exercises: Record<string, Exercise>,
+  clock: Clock,
+  windowEnd = '23:59',
+): BlockState {
+  const sorted = sessions.filter((s) => s.blockId === block.id).sort(chronological);
+  const base: Record<Stat, number> = { strength: baseXp(block, 'strength'), stamina: baseXp(block, 'stamina') };
+  const xp: Record<Stat, number> = { strength: 0, stamina: 0 };
+  const endMin = parseTime(windowEnd);
+
+  const days = blockDays(block).map((day): DayResult => {
+    if (day.kind === 'rest') return { day, status: 'rest', xp: 0 };
+    const stat = day.kind;
+    const closed = day.date < clock.today || (day.date === clock.today && clock.minutes > endMin);
+
+    let best: DayResult['best'];
+    sorted.forEach((session, i) => {
+      if (session.windowDate !== day.date || session.stat !== stat) return;
+      const result = scoreSession(session, day, base[stat], exercises, sorted.slice(0, i));
+      if (!best || result.xp > best.result.xp) best = { session, result };
+    });
+
+    if (best && best.result.tier !== 'none') {
+      const before = xp[stat];
+      xp[stat] = before + best.result.xp;
+      return { day, status: best.result.tier, xp: xp[stat] - before, best };
+    }
+    if (closed) {
+      const before = xp[stat];
+      xp[stat] = Math.max(0, before - base[stat] * MISS_PENALTY_FRACTION);
+      return { day, status: 'missed', xp: xp[stat] - before, best };
+    }
+    return { day, status: day.date === clock.today ? 'open' : 'upcoming', xp: 0, best };
+  });
+
+  const stat = (s: Stat): StatState => ({ xp: xp[s], rank: rankFor(xp[s]), ring: ringFor(xp[s]), base: base[s] });
+  return { days, strength: stat('strength'), stamina: stat('stamina') };
+}
