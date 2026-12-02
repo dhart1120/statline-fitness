@@ -11,6 +11,8 @@ export interface DayResult {
   status: DayStatus;
   /** XP change from this day (negative for a miss). */
   xp: number;
+  /** Base XP for a session on this day (0 on rest days). */
+  base: number;
   best?: { session: Session; result: SessionResult };
 }
 
@@ -74,7 +76,7 @@ export function computeBlockState(
   const endMin = parseTime(windowEnd);
 
   const days = allDays.map((day): DayResult => {
-    if (day.kind === 'rest') return { day, status: 'rest', xp: 0 };
+    if (day.kind === 'rest') return { day, status: 'rest', xp: 0, base: 0 };
     const stat = day.kind;
     const base = baseFor(stat, day.week);
     const closed = day.date < clock.today || (day.date === clock.today && clock.minutes > endMin);
@@ -89,14 +91,14 @@ export function computeBlockState(
     if (best && best.result.tier !== 'none') {
       const before = xp[stat];
       xp[stat] = before + best.result.xp;
-      return { day, status: best.result.tier, xp: xp[stat] - before, best };
+      return { day, status: best.result.tier, xp: xp[stat] - before, base, best };
     }
     if (closed) {
       const before = xp[stat];
       xp[stat] = Math.max(0, before - base * MISS_PENALTY_FRACTION);
-      return { day, status: 'missed', xp: xp[stat] - before, best };
+      return { day, status: 'missed', xp: xp[stat] - before, base, best };
     }
-    return { day, status: day.date === clock.today ? 'open' : 'upcoming', xp: 0, best };
+    return { day, status: day.date === clock.today ? 'open' : 'upcoming', xp: 0, base, best };
   });
 
   // Base for sessions logged today (used by the loggers' live preview).
@@ -120,4 +122,16 @@ export function exerciseHistory(exerciseId: string, sessions: Session[]): Exerci
         .filter((e) => e.exerciseId === exerciseId && !e.skipped && e.sets.some((s) => !s.warmup))
         .map((entry) => ({ session, entry })),
     );
+}
+
+/** The most recent note left on an exercise, across blocks. */
+export function lastNote(exerciseId: string, sessions: Session[]): { date: string; note: string } | undefined {
+  let found: { date: string; note: string } | undefined;
+  for (const s of sessions) {
+    for (const e of s.entries) {
+      const note = e.note?.trim();
+      if (e.exerciseId === exerciseId && note && (!found || s.windowDate >= found.date)) found = { date: s.windowDate, note };
+    }
+  }
+  return found;
 }

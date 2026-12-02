@@ -12,6 +12,13 @@ import { LogStrength } from './screens/LogStrength';
 import { LogStamina } from './screens/LogStamina';
 
 type Tab = 'today' | 'history' | 'plan' | 'settings';
+/** What the logger is open on: a stat on a day, optionally editing an existing session. */
+export interface LogTarget {
+  stat: Stat;
+  blockId: string;
+  date: string;
+  sessionId?: string;
+}
 export interface ToastMsg {
   title: string;
   body: string;
@@ -22,7 +29,7 @@ export default function App() {
   const data = useAppData();
   const clock = useClock(data.profile);
   const [tab, setTab] = useState<Tab>('today');
-  const [logging, setLogging] = useState<Stat | null>(null);
+  const [logging, setLogging] = useState<LogTarget | null>(null);
   const [toast, setToast] = useState<ToastMsg | null>(null);
 
   const block = data.blocks.find((b) => b.id === data.activeBlockId)!;
@@ -39,9 +46,17 @@ export default function App() {
   }, [toast]);
 
   const ctx = { data, block, exercises, state, clock };
-  const openLog = (stat: Stat) => {
-    setLogging(stat);
+  const openLog = (target: LogTarget) => {
+    setLogging(target);
     window.scrollTo(0, 0);
+  };
+  const logBlock = logging ? data.blocks.find((b) => b.id === logging.blockId) : undefined;
+  const logCtx = logBlock && {
+    ...ctx,
+    block: logBlock,
+    state: logBlock.id === block.id ? state : computeBlockState(logBlock, data.sessions, exercises, clock, data.profile.windowEnd),
+    date: logging!.date,
+    existing: data.sessions.find((s) => s.id === logging!.sessionId),
   };
   const closeLog = () => {
     setLogging(null);
@@ -53,13 +68,14 @@ export default function App() {
       {toast && (
         <Toast title={toast.title} body={toast.body} color={toast.stat === 'strength' ? 'var(--strength)' : 'var(--stamina)'} />
       )}
-      {logging === 'strength' && <LogStrength {...ctx} onClose={closeLog} onDone={setToast} />}
-      {logging === 'stamina' && <LogStamina {...ctx} onClose={closeLog} onDone={setToast} />}
-      {!logging && (
+      {logCtx && logging!.stat === 'strength' && <LogStrength {...logCtx} onClose={closeLog} onDone={setToast} />}
+      {logCtx && logging!.stat === 'stamina' && <LogStamina {...logCtx} onClose={closeLog} onDone={setToast} />}
+      {/* Kept mounted (just hidden) while logging so screens keep their place. */}
+      <div style={{ display: logCtx ? 'none' : undefined }}>
         <>
           <div className="app">
-            {tab === 'today' && <TodayScreen {...ctx} onLog={openLog} onPlans={() => setTab('plan')} />}
-            {tab === 'history' && <HistoryScreen {...ctx} />}
+            {tab === 'today' && <TodayScreen {...ctx} onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })} onPlans={() => setTab('plan')} />}
+            {tab === 'history' && <HistoryScreen {...ctx} onLog={openLog} />}
             {tab === 'plan' && <PlanScreen {...ctx} />}
             {tab === 'settings' && <SettingsScreen {...ctx} />}
           </div>
@@ -79,10 +95,18 @@ export default function App() {
             ))}
           </nav>
         </>
-      )}
+      </div>
     </>
   );
 }
+
+/** Props shared by both loggers. */
+export type LogProps = AppCtx & {
+  date: string;
+  existing?: import('./engine/types').Session;
+  onClose: () => void;
+  onDone: (t: ToastMsg) => void;
+};
 
 export type AppCtx = {
   data: ReturnType<typeof useAppData>;

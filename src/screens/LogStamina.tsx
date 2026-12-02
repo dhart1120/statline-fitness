@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { AppCtx, ToastMsg } from '../App';
+import type { LogProps } from '../App';
 import { computeBlockState } from '../engine/block';
 import { blockDay } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
@@ -7,49 +7,58 @@ import type { Session } from '../engine/types';
 import { newId, store } from '../data/store';
 import { windowInfo } from '../data/useClock';
 import { Icon, rankLabel } from '../ui/components';
+import { fmtDate } from './Today';
 
-export function LogStamina({
-  data,
-  block,
-  exercises,
-  state,
-  clock,
-  onClose,
-  onDone,
-}: AppCtx & { onClose: () => void; onDone: (t: ToastMsg) => void }) {
-  const day = blockDay(block, clock.today)!;
-  const plan = day.stamina ?? { targetMin: 30, activities: ['Cardio'], checklist: [] };
-  const [minutes, setMinutes] = useState(plan.targetMin);
-  const [activity, setActivity] = useState(plan.activities[0] ?? 'Cardio');
-  const [checks, setChecks] = useState<Record<string, boolean>>({});
+export function LogStamina({ data, block, exercises, state, clock, date, existing, onClose, onDone }: LogProps) {
+  const day = blockDay(block, date)!;
+  const plan = existing?.staminaPlan ?? day.stamina ?? { targetMin: 30, activities: ['Cardio'], checklist: [] };
+  const today = date === clock.today;
+  const past = !today || !!existing;
+  const [minutes, setMinutes] = useState(existing?.cardio?.minutes ?? plan.targetMin);
+  const [activity, setActivity] = useState(existing?.cardio?.activity ?? plan.activities[0] ?? 'Cardio');
+  const [checks, setChecks] = useState<Record<string, boolean>>(existing?.checklist ?? {});
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
+  // Only a new session for today is held to the window; back-filled days count as logged on time.
+  const outsideWindow = existing ? !!existing.outsideWindow : today && win.state !== 'open';
+  const base = state.days.find((d) => d.day.date === date)?.base ?? state.stamina.base;
 
   const session: Session = useMemo(
     () => ({
-      id: newId(),
+      id: existing?.id ?? newId(),
       blockId: block.id,
-      windowDate: clock.today,
-      loggedAt: new Date().toISOString(),
+      windowDate: date,
+      loggedAt: existing?.loggedAt ?? new Date().toISOString(),
       stat: 'stamina',
-      outsideWindow: win.state !== 'open',
+      outsideWindow,
       entries: [],
       cardio: { minutes, activity },
       checklist: checks,
-      staminaPlan: day.stamina,
+      staminaPlan: plan,
     }),
-    [minutes, activity, checks, block.id, clock.today, win.state, day.stamina],
+    [minutes, activity, checks, block.id, date, outsideWindow, plan, existing],
   );
-  const preview = scoreSession(session, day, state.stamina.base, exercises, []);
+  const preview = scoreSession(session, day, base, exercises, []);
 
   const finish = () => {
     store.saveSession(session);
-    const next = computeBlockState(block, [...data.sessions, session], exercises, clock, data.profile.windowEnd);
+    const others = data.sessions.filter((s) => s.id !== session.id);
+    const next = computeBlockState(block, [...others, session], exercises, clock, data.profile.windowEnd);
     const gained = Math.round(next.stamina.xp - state.stamina.xp);
     const rankedUp = next.stamina.rank > state.stamina.rank;
     onDone({
       stat: 'stamina',
-      title: rankedUp ? `Rank up! Cardio ${rankLabel(next.stamina.rank)}` : preview.tier === 'none' ? 'Session logged' : 'Workout Complete',
-      body: preview.tier === 'none' ? 'Not enough for credit — window still open.' : `Time to rest and recover · +${gained} XP`,
+      title: rankedUp
+        ? `Rank up! Cardio ${rankLabel(next.stamina.rank)}`
+        : past
+          ? `Saved ${fmtDate(date)}`
+          : preview.tier === 'none'
+            ? 'Session logged'
+            : 'Workout Complete',
+      body: past
+        ? `Cardio XP ${gained >= 0 ? '+' : ''}${gained} after recalculating`
+        : preview.tier === 'none'
+          ? 'Not enough for credit — window still open.'
+          : `Time to rest and recover · +${gained} XP`,
     });
     onClose();
   };
@@ -63,7 +72,10 @@ export function LogStamina({
           <button className="btn ghost small" onClick={onClose} aria-label="Back">
             {Icon.back(18)}
           </button>
-          <h2>Cardio</h2>
+          <h2>
+            Cardio
+            {!today && <small className="note"> · {fmtDate(date)}</small>}
+          </h2>
         </div>
         {plan.note && <p className="note">{plan.note}</p>}
 
@@ -116,9 +128,9 @@ export function LogStamina({
       </div>
       <div className="footer-bar">
         <div className="inner">
-          {win.state !== 'open' && <div className="warn-box">Outside the workout window — this session won’t earn XP.</div>}
+          {outsideWindow && <div className="warn-box">Outside the workout window — this session won’t earn XP.</div>}
           <button className="btn block stamina" onClick={finish} style={{ marginTop: 0 }}>
-            Finish · {preview.tier === 'none' ? 'no credit' : `${preview.tier === 'partial' ? 'partial · ' : ''}+${Math.round(preview.xp)} XP`}
+            {past ? 'Save' : 'Finish'} · {preview.tier === 'none' ? 'no credit' : `${preview.tier === 'partial' ? 'partial · ' : ''}+${Math.round(preview.xp)} XP`}
           </button>
         </div>
       </div>

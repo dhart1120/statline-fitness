@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AppCtx } from '../App';
 import { chronological, type DayResult, type StatState } from '../engine/block';
 import { weekdayOf } from '../engine/dates';
@@ -23,7 +24,7 @@ export function TodayScreen({
   clock,
   onLog,
   onPlans,
-}: AppCtx & { onLog: (s: Stat) => void; onPlans: () => void }) {
+}: AppCtx & { onLog: (s: Stat, sessionId?: string) => void; onPlans: () => void }) {
   const today = blockDay(block, clock.today);
   const todayResult = state.days.find((d) => d.day.date === clock.today);
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
@@ -59,7 +60,7 @@ export function TodayScreen({
           next={nextFor(stat)}
           last={[...state.days].reverse().find((d) => d.day.date < clock.today && d.day.kind === stat)}
           active={!beforeStart && !afterEnd}
-          onLog={() => onLog(stat)}
+          onLog={(sessionId) => onLog(stat, sessionId)}
         />
       ))}
 
@@ -171,22 +172,34 @@ function StatCard({
   /** Most recent past scheduled day for this stat. */
   last: DayResult | undefined;
   active: boolean;
-  onLog: () => void;
+  /** Opens the logger; with a session id it edits that session. */
+  onLog: (sessionId?: string) => void;
 }) {
   const color = stat === 'strength' ? 'var(--strength)' : 'var(--stamina)';
   const isToday = active && today?.day.kind === stat;
   const done = isToday && (today.status === 'full' || today.status === 'partial');
+  const logged = isToday ? today.best?.session : undefined;
+  const [showEdit, setShowEdit] = useState(false);
 
   let status;
   if (done) {
     status = (
-      <div className="status">
-        <div>
-          {today.status === 'full' ? 'Workout complete.' : 'Partial credit — window saved.'}
-          <small>Rest and recover. +{Math.round(today.xp)} XP</small>
-        </div>
-        {Icon.clock()}
-      </div>
+      <>
+        <button className="status status-btn" onClick={() => setShowEdit((v) => !v)} aria-expanded={showEdit}>
+          <div>
+            {today.status === 'full' ? 'Workout complete.' : 'Partial credit — window saved.'}
+            <small>Rest and recover. +{Math.round(today.xp)} XP</small>
+          </div>
+          <span className={`done-badge ${today.status}`} aria-hidden="true">
+            {Icon.check(16)}
+          </span>
+        </button>
+        {showEdit && logged && (
+          <button className="btn ghost block" onClick={() => onLog(logged.id)}>
+            Edit {stat === 'strength' ? 'workout' : 'cardio'}
+          </button>
+        )}
+      </>
     );
   } else if (isToday && today.status === 'missed') {
     status = (
@@ -210,8 +223,8 @@ function StatCard({
           </div>
           <small style={{ marginTop: 8 }}>{win.label}</small>
         </div>
-        <button className={`btn block ${stat}`} onClick={onLog} disabled={win.state !== 'open'}>
-          {stat === 'strength' ? `Start ${today.day.template?.name ?? 'workout'}` : 'Log cardio'}
+        <button className={`btn block ${stat}`} onClick={() => onLog(logged?.id)} disabled={win.state !== 'open' && !logged}>
+          {logged ? `Continue ${stat === 'strength' ? (today.day.template?.name ?? 'workout') : 'cardio'}` : stat === 'strength' ? `Start ${today.day.template?.name ?? 'workout'}` : 'Log cardio'}
         </button>
       </>
     );

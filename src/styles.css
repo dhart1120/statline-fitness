@@ -299,3 +299,20 @@ select {
 .history-row:first-child { border-top: 0; padding-top: 0; }
 .history-row:last-child { padding-bottom: 0; }
 .history-row .sets { color: var(--muted); font-size: 14px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+/* Set options: tap the set number */
+.set-row button.n { font: inherit; font-size: 13px; background: none; border: 0; padding: 6px 0; border-radius: 8px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.set-row button.n:active, .set-row button.n[aria-expanded="true"] { background: var(--card-2); color: var(--text); }
+.set-row.failed .n { color: var(--bad); }
+.set-row .n small { font-size: 10px; font-weight: 600; }
+.set-menu { display: flex; gap: 8px; margin: 8px 0 2px 34px; flex-wrap: wrap; }
+.chip.on.fail { background: #3a1f22; color: var(--bad); }
+.ex-card .ex-tools select { flex: 1 1 100%; }
+.ex-note { width: 100%; margin-top: 10px; background: var(--card-2); border: 0; border-radius: 10px; padding: 10px 12px; color: var(--text); font: inherit; font-size: 14px; resize: vertical; }
+.prev-note { background: var(--card-2); border-radius: 10px; padding: 8px 12px; margin-top: 8px; font-size: 14px; color: var(--text); }
+.prev-note span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+.entry-note { display: block; color: var(--muted); font-size: 13px; font-style: italic; margin-top: 2px; }
+.entry-row > span:last-child { text-align: right; }
+.status.status-btn { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.status.status-btn[aria-expanded="true"] { outline: 1px solid var(--line); }
+.done-badge { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--good); color: #10200f; box-shadow: 0 0 12px rgba(142, 224, 138, .35); }
+.done-badge.partial { background: var(--warn); color: #2a1f08; box-shadow: none; }

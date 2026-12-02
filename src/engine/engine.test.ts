@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
-import { computeBlockState, exerciseHistory, rankFor, ringFor } from './block';
+import { computeBlockState, exerciseHistory, lastNote, rankFor, ringFor } from './block';
 import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
@@ -375,5 +375,36 @@ describe('multiple blocks', () => {
   it('lists exercise history newest first across blocks', () => {
     const h = exerciseHistory('leg-press', [liftSession(block.id, START, 10), liftSession('phase-2', '2027-01-18', 12)]);
     expect(h.map((x) => x.session.windowDate)).toEqual(['2027-01-18', START]);
+  });
+
+  it('back-filling a missed day turns the miss into credit and feeds later targets', () => {
+    const today = addDays(START, 7); // next Monday
+    const later = liftSession(block.id, addDays(START, 2), 10); // Wed, Day B
+    const missed = computeBlockState(block, [later], ex, { today, minutes: 600 });
+    expect(missed.days[0]!.status).toBe('missed');
+
+    const backfill = liftSession(block.id, START, 12); // Mon, Day A, logged after the fact
+    const fixed = computeBlockState(block, [later, backfill], ex, { today, minutes: 600 });
+    expect(fixed.days[0]!.status).toBe('full');
+    expect(fixed.strength.xp).toBeGreaterThan(missed.strength.xp);
+  });
+
+  it('editing a past session rescores it in place', () => {
+    const first = liftSession(block.id, START, 10);
+    const edited = { ...first, entries: first.entries.map((e) => ({ ...e, sets: e.sets.slice(0, 1) })) };
+    const before = computeBlockState(block, [first], ex, { today: addDays(START, 1), minutes: 600 });
+    const after = computeBlockState(block, [edited], ex, { today: addDays(START, 1), minutes: 600 });
+    expect(before.days[0]!.status).toBe('full');
+    expect(after.days[0]!.status).not.toBe('full');
+  });
+
+  it('finds the latest note for an exercise', () => {
+    const a = liftSession(block.id, START, 10);
+    const b = liftSession(block.id, addDays(START, 7), 10);
+    a.entries[0]!.note = 'seat 4';
+    b.entries[0]!.note = 'seat 5, felt easy';
+    b.entries[1]!.note = '   ';
+    expect(lastNote('leg-press', [b, a])).toEqual({ date: addDays(START, 7), note: 'seat 5, felt easy' });
+    expect(lastNote(a.entries[1]!.exerciseId, [a, b])).toBeUndefined();
   });
 });

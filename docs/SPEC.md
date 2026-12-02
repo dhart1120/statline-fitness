@@ -335,6 +335,13 @@ that same block-week, and changing block length rescales every week's budget.
 - **Carry-over:** prescriptions read the last performance across all plans. A new plan starts each known exercise from its last weight; only exercises never logged show "calibrate". XP for a plan comes only from that plan's own sessions.
 - **History tab:** a picker switches between plans that have started. The Exercises view lists every logged exercise grouped by movement. Tapping one opens its full history across plans, newest first: date, plan, working sets, best set and load progress.
 
+## 10c. Logging details & editing past days
+
+- **Set options:** tap a set number to mark the set as a failure or remove it. Failure is recorded for the user and shown in history; it does not affect scoring.
+- **Warm-ups** can be added to any exercise except timed holds. They never count toward scoring.
+- **Exercise notes:** an optional note per exercise per day. The next time that exercise comes up, the logger shows the latest note read-only with its date.
+- **Editing and back-filling:** a History day lists its sessions, each with Edit and Delete. A past workout day with no session has "Log workout". Nothing derived is stored: XP, misses, ranks and targets are all recomputed from the session list. Each session keeps only its own plan snapshot (`planned` / `staminaPlan`), so editing or adding a past session reflows everything after it. A back-filled session counts as on time (`outsideWindow: false`); an edited session keeps its original window flag.
+
 ## 11. Screens (v1)
 
 1. **Today** — both rings (rank + progress), today's window status and countdown,

@@ -18,7 +18,8 @@ export const Icon = {
   ),
   hourglass: (s = 18) => (
     <svg width={s} height={s} viewBox="0 0 24 24" {...P}>
-      <path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9" />
+      <path d="M5 3h14M5 21h14M7 3l10 18M17 3 7 21" />
+      <path d="M9.6 21 12 16.7l2.4 4.3z" fill="currentColor" strokeWidth={1} />
     </svg>
   ),
   clock: (s = 20) => (

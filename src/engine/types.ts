@@ -94,6 +94,8 @@ export interface LoggedSet {
   load?: number;
   rir?: number;
   warmup?: boolean;
+  /** Taken to failure: recorded for the user, not used in scoring. */
+  failed?: boolean;
 }
 
 export interface Entry {
@@ -103,6 +105,8 @@ export interface Entry {
   swap: 'none' | 'oneDay';
   skipped?: boolean;
   sets: LoggedSet[];
+  /** Free-text note for this exercise on this day; shown read-only next time. */
+  note?: string;
 }
 
 export interface Session {

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { AppCtx } from '../App';
-import { computeBlockState, exerciseHistory, type DayResult, type StatState } from '../engine/block';
+import type { AppCtx, LogTarget } from '../App';
+import { chronological, computeBlockState, exerciseHistory, type DayResult, type StatState } from '../engine/block';
+import { scoreSession } from '../engine/session';
 import { EXPECTED_XP, RANK_THRESHOLDS } from '../engine/constants';
 import { store } from '../data/store';
 import { Icon, rankLabel } from '../ui/components';
 import { PATTERN_LABEL } from './plan/TemplateEditor';
-import type { Exercise, LoggedSet, MovementPattern } from '../engine/types';
+import type { Block, Exercise, LoggedSet, MovementPattern, Session } from '../engine/types';
 import { fmtDate } from './Today';
 
 const STATUS_LABEL: Record<DayResult['status'], string> = {
@@ -20,7 +21,7 @@ const STATUS_LABEL: Record<DayResult['status'], string> = {
 const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WD_INDEX: Record<string, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
 
-export function HistoryScreen(ctx: AppCtx) {
+export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget) => void }) {
   const { data, clock, exercises } = ctx;
   const [mode, setMode] = useState<'calendar' | 'exercises'>('calendar');
   const [blockId, setBlockId] = useState(ctx.block.id);
@@ -33,7 +34,20 @@ export function HistoryScreen(ctx: AppCtx) {
   const state = block.id === ctx.block.id ? ctx.state : computeBlockState(block, data.sessions, exercises, clock, data.profile.windowEnd);
   const selected = selectedDate ? state.days.find((d) => d.day.date === selectedDate) : undefined;
 
-  if (selected) return <DayDetail d={selected} exercises={exercises} onClose={() => { setSelectedDate(null); scrollTop(); }} />;
+  if (selected) {
+    return (
+      <DayDetail
+        d={selected}
+        block={block}
+        ctx={ctx}
+        onLog={onLog}
+        onClose={() => {
+          setSelectedDate(null);
+          scrollTop();
+        }}
+      />
+    );
+  }
   if (exerciseId && exercises[exerciseId]) {
     return <ExerciseHistory ctx={ctx} exercise={exercises[exerciseId]!} onBack={() => { setExerciseId(null); scrollTop(); }} />;
   }
@@ -146,8 +160,32 @@ function XpTrack({ label, color, s }: { label: string; color: string; s: StatSta
   );
 }
 
-function DayDetail({ d, exercises, onClose }: { d: DayResult; exercises: AppCtx['exercises']; onClose: () => void }) {
-  const best = d.best;
+/** One logged set as text, e.g. "8 @ 50 (fail)". */
+export function fmtSet(ex: Exercise | undefined, s: LoggedSet): string {
+  const v = ex?.type === 'timed_hold' || s.seconds !== undefined ? `${s.seconds ?? 0}s` : `${s.reps ?? 0}${s.load ? ` @ ${s.load}` : ''}`;
+  return s.failed ? `${v} (fail)` : v;
+}
+
+function DayDetail({
+  d,
+  block,
+  ctx,
+  onLog,
+  onClose,
+}: {
+  d: DayResult;
+  block: Block;
+  ctx: AppCtx;
+  onLog: (t: LogTarget) => void;
+  onClose: () => void;
+}) {
+  const { data, exercises, clock } = ctx;
+  const stat = d.day.kind === 'rest' ? undefined : d.day.kind;
+  const sorted = [...data.sessions].sort(chronological);
+  const sessions = sorted.filter((s) => s.blockId === block.id && s.windowDate === d.day.date && s.stat === stat);
+  const canLog = stat && d.day.date <= clock.today;
+  const title = d.day.kind === 'rest' ? 'Rest' : d.day.kind === 'strength' ? d.day.template?.name : 'Cardio';
+
   return (
     <>
       <div className="sheet-head">
@@ -155,16 +193,16 @@ function DayDetail({ d, exercises, onClose }: { d: DayResult; exercises: AppCtx[
           {Icon.back(18)}
         </button>
         <h2>
-          {fmtDate(d.day.date)} · {d.day.kind === 'rest' ? 'Rest' : d.day.template?.name ?? 'Cardio'}
+          {fmtDate(d.day.date)} · {title}
         </h2>
       </div>
       <div className="card">
-        <div className="detail-row">
+        <div className="detail-row" style={{ paddingTop: 0 }}>
           <span>Status</span>
           <span>{STATUS_LABEL[d.status]}</span>
         </div>
         {d.xp !== 0 && (
-          <div className="detail-row">
+          <div className="detail-row" style={{ paddingBottom: 0 }}>
             <span>XP</span>
             <span>
               {d.xp > 0 ? '+' : ''}
@@ -172,52 +210,100 @@ function DayDetail({ d, exercises, onClose }: { d: DayResult; exercises: AppCtx[
             </span>
           </div>
         )}
-        {best && (
-          <>
-            <div className="detail-row">
-              <span>Score</span>
-              <span>
-                {Math.round(best.result.score * 100)}% · bonus {Math.round(best.result.bonus * 100)}%
-              </span>
-            </div>
-            {best.session.cardio && (
-              <div className="detail-row">
-                <span>{best.session.cardio.activity}</span>
-                <span>{best.session.cardio.minutes} min</span>
-              </div>
-            )}
-            {best.session.entries.map((e) => (
-              <div className="detail-row" key={e.plannedExerciseId}>
-                <span>
-                  {exercises[e.exerciseId]?.name}
-                  {e.swap === 'oneDay' && ' (swap)'}
-                </span>
-                <span>
-                  {e.skipped
-                    ? 'skipped'
-                    : e.sets
-                        .filter((s) => !s.warmup)
-                        .map((s) => (s.seconds ? `${s.seconds}s` : `${s.reps}${s.load ? `@${s.load}` : ''}`))
-                        .join(', ')}
-                </span>
-              </div>
-            ))}
-            <button
-              className="btn ghost small"
-              style={{ marginTop: 8 }}
-              onClick={() => {
-                if (confirm('Delete this session? XP will be recalculated.')) {
-                  store.deleteSession(best.session.id);
-                  onClose();
-                }
-              }}
-            >
-              Delete session
-            </button>
-          </>
-        )}
       </div>
+
+      {sessions.map((session) => {
+        const result = scoreSession(session, d.day, d.base, exercises, sorted.slice(0, sorted.indexOf(session)));
+        return (
+          <SessionCard
+            key={session.id}
+            session={session}
+            score={`${Math.round(result.score * 100)}% · ${result.tier === 'none' ? 'no credit' : `+${Math.round(result.xp)} XP`}`}
+            counted={d.best?.session.id === session.id && (d.status === 'full' || d.status === 'partial')}
+            exercises={exercises}
+            onEdit={() => onLog({ stat: session.stat, blockId: block.id, date: d.day.date, sessionId: session.id })}
+            onDelete={() => {
+              if (confirm('Delete this session? XP will be recalculated.')) store.deleteSession(session.id);
+            }}
+          />
+        );
+      })}
+
+      {canLog && sessions.length === 0 && (
+        <button className={`btn block ${stat}`} onClick={() => onLog({ stat, blockId: block.id, date: d.day.date })}>
+          Log {stat === 'strength' ? 'workout' : 'cardio'}
+        </button>
+      )}
+      {d.day.kind === 'rest' && <p className="note">Nothing scheduled.</p>}
+      {stat && d.day.date > clock.today && <p className="note">Not logged yet — this day hasn’t come.</p>}
     </>
+  );
+}
+
+function SessionCard({
+  session,
+  score,
+  counted,
+  exercises,
+  onEdit,
+  onDelete,
+}: {
+  session: Session;
+  score: string;
+  counted: boolean;
+  exercises: AppCtx['exercises'];
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="card">
+      <div className="detail-row" style={{ paddingTop: 0 }}>
+        <span>Score{session.outsideWindow ? ' (outside window)' : ''}</span>
+        <span>
+          {score}
+          {!counted && ' · not counted'}
+        </span>
+      </div>
+      {session.cardio && (
+        <div className="detail-row">
+          <span>{session.cardio.activity}</span>
+          <span>{session.cardio.minutes} min</span>
+        </div>
+      )}
+      {Object.entries(session.checklist ?? {})
+        .filter(([, v]) => v)
+        .map(([k]) => (
+          <div className="detail-row" key={k}>
+            <span>{k}</span>
+            <span>✓</span>
+          </div>
+        ))}
+      {session.entries.map((e) => (
+        <div className="detail-row entry-row" key={e.plannedExerciseId}>
+          <span>
+            {exercises[e.exerciseId]?.name}
+            {e.swap === 'oneDay' && ' (swap)'}
+            {e.note && <small className="entry-note">{e.note}</small>}
+          </span>
+          <span>
+            {e.skipped
+              ? 'skipped'
+              : e.sets
+                  .filter((s) => !s.warmup)
+                  .map((s) => fmtSet(exercises[e.exerciseId], s))
+                  .join(', ') || '—'}
+          </span>
+        </div>
+      ))}
+      <div className="ex-tools">
+        <button className="btn ghost small" onClick={onEdit}>
+          Edit
+        </button>
+        <button className="btn ghost small" style={{ color: 'var(--bad)' }} onClick={onDelete}>
+          Delete
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -258,10 +344,6 @@ function ExerciseList({ ctx, onOpen }: { ctx: AppCtx; onOpen: (id: string) => vo
   );
 }
 
-function setText(ex: Exercise, s: LoggedSet) {
-  if (ex.type === 'timed_hold') return `${s.seconds ?? 0}s`;
-  return `${s.reps ?? 0}${s.load ? ` @ ${s.load}` : ''}`;
-}
 
 /** Every logged performance of one exercise, newest first, with a best-set summary. */
 function ExerciseHistory({ ctx, exercise, onBack }: { ctx: AppCtx; exercise: Exercise; onBack: () => void }) {
@@ -319,7 +401,8 @@ function ExerciseHistory({ ctx, exercise, onBack }: { ctx: AppCtx; exercise: Exe
               <b>{fmtDate(session.windowDate)}</b>
               <small className="note"> {blockName(session.blockId)}{entry.swap === 'oneDay' ? ' · swap' : ''}</small>
             </div>
-            <div className="sets">{working(entry.sets).map((s) => setText(exercise, s)).join(', ')}</div>
+            <div className="sets">{working(entry.sets).map((s) => fmtSet(exercise, s)).join(', ')}</div>
+            {entry.note && <div className="entry-note">{entry.note}</div>}
           </div>
         ))}
       </div>
