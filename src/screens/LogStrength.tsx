@@ -40,7 +40,7 @@ export function LogStrength({
   const day = blockDay(block, clock.today)!;
   const template = day.template!;
   const prior = useMemo(
-    () => data.sessions.filter((s) => s.blockId === block.id && s.windowDate < clock.today).sort(chronological),
+    () => data.sessions.filter((s) => s.windowDate < clock.today).sort(chronological),
     [data.sessions, block.id, clock.today],
   );
 

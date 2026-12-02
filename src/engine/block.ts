@@ -64,9 +64,12 @@ export function computeBlockState(
   clock: Clock,
   windowEnd = '23:59',
 ): BlockState {
-  const sorted = sessions.filter((s) => s.blockId === block.id).sort(chronological);
+  // All sessions (any block) in order: earlier blocks count as history for prescriptions.
+  const sorted = [...sessions].sort(chronological);
   const allDays = blockDays(block);
-  const baseFor = (stat: Stat, week: number) => baseXp(block, stat, week, allDays);
+  // Weekly budgets come from the full planned schedule, so ending early doesn't inflate them.
+  const plannedDays = block.endedOn ? blockDays({ ...block, endedOn: undefined }) : allDays;
+  const baseFor = (stat: Stat, week: number) => baseXp(block, stat, week, plannedDays);
   const xp: Record<Stat, number> = { strength: 0, stamina: 0 };
   const endMin = parseTime(windowEnd);
 
@@ -78,7 +81,7 @@ export function computeBlockState(
 
     let best: DayResult['best'];
     sorted.forEach((session, i) => {
-      if (session.windowDate !== day.date || session.stat !== stat) return;
+      if (session.blockId !== block.id || session.windowDate !== day.date || session.stat !== stat) return;
       const result = scoreSession(session, day, base, exercises, sorted.slice(0, i));
       if (!best || result.xp > best.result.xp) best = { session, result };
     });
@@ -100,4 +103,21 @@ export function computeBlockState(
   const todayWeek = allDays.find((d) => d.date === clock.today)?.week ?? 0;
   const stat = (s: Stat): StatState => ({ xp: xp[s], rank: rankFor(xp[s]), ring: ringFor(xp[s]), base: baseFor(s, todayWeek) });
   return { days, strength: stat('strength'), stamina: stat('stamina') };
+}
+
+export interface ExerciseLogEntry {
+  session: Session;
+  entry: import('./types').Entry;
+}
+
+/** Every logged (non-skipped) performance of an exercise, newest first, across all blocks. */
+export function exerciseHistory(exerciseId: string, sessions: Session[]): ExerciseLogEntry[] {
+  return [...sessions]
+    .sort(chronological)
+    .reverse()
+    .flatMap((session) =>
+      session.entries
+        .filter((e) => e.exerciseId === exerciseId && !e.skipped && e.sets.some((s) => !s.warmup))
+        .map((entry) => ({ session, entry })),
+    );
 }

@@ -18,7 +18,7 @@ export interface BlockDay {
 export function blockDays(block: Block): BlockDay[] {
   const days: BlockDay[] = [];
   let strengthCount = 0;
-  for (let i = 0; i < block.weeks * 7; i++) {
+  for (let i = 0; i < totalDays(block); i++) {
     const date = addDays(block.startDate, i);
     const weekday = weekdayOf(date);
     const { slots, rotation } = scheduleOn(block, date);
@@ -60,14 +60,22 @@ export function withScheduleChange(
   return { ...block, scheduleChanges: [...kept, { from, slots, rotation }] };
 }
 
+/** Days the block runs for: its full length, or up to `endedOn` if ended early. */
+export function totalDays(block: Block): number {
+  const full = block.weeks * 7;
+  if (!block.endedOn) return full;
+  return Math.max(0, Math.min(full, daysBetween(block.startDate, block.endedOn) + 1));
+}
+
 export function blockDay(block: Block, date: string): BlockDay | undefined {
   const index = daysBetween(block.startDate, date);
-  if (index < 0 || index >= block.weeks * 7) return undefined;
+  if (index < 0 || index >= totalDays(block)) return undefined;
   return blockDays(block)[index];
 }
 
+/** Last day of the block (the early-end day if it was ended early). */
 export function endDate(block: Block): string {
-  return addDays(block.startDate, block.weeks * 7 - 1);
+  return addDays(block.startDate, totalDays(block) - 1);
 }
 
 /**

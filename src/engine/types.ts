@@ -84,6 +84,8 @@ export interface Block {
   weeklyEffort: number[];
   notes?: string[];
   scheduleChanges?: ScheduleChange[];
+  /** Set when the block is ended early: the last day that counts. */
+  endedOn?: string;
 }
 
 export interface LoggedSet {

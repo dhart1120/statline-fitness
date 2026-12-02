@@ -58,7 +58,7 @@ export default function App() {
       {!logging && (
         <>
           <div className="app">
-            {tab === 'today' && <TodayScreen {...ctx} onLog={openLog} />}
+            {tab === 'today' && <TodayScreen {...ctx} onLog={openLog} onPlans={() => setTab('plan')} />}
             {tab === 'history' && <HistoryScreen {...ctx} />}
             {tab === 'plan' && <PlanScreen {...ctx} />}
             {tab === 'settings' && <SettingsScreen {...ctx} />}

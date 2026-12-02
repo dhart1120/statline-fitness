@@ -325,6 +325,16 @@ removing sessions in later weeks can't change what earlier sessions earned, and 
 attendance still totals 1000. Known edge: a mid-week edit can shift base XP for earlier days in
 that same block-week, and changing block length rescales every week's budget.
 
+## 10b. Plan management
+
+- **One active plan, plus a list.** The Plan tab shows the current plan and every other plan: plans not yet started first, then past plans, newest first.
+- **New plans** come from a preset (True Beginner, Starter Plan, Push/Pull/Legs, defined in `src/data/presets.ts`), a copy of the current plan, or a blank plan. A copy bakes in the schedule in effect at the original's end, so dated schedule changes don't carry across.
+- **Lifecycle:** `planned` → (Start, user picks the first day, earliest today) → upcoming → running → completed. A plan never starts on its own. Starting a plan while another is running ends the running one early.
+- **End early** sets `endedOn` to today if there's a session today, otherwise yesterday. Days after `endedOn` drop out, but weekly XP budgets still come from the full planned schedule, so ending early never inflates past XP. Ranks earned so far are kept.
+- **Delete** is allowed only for plans that haven't started. A plan whose start date hasn't come yet and has no sessions can change its start date.
+- **Carry-over:** prescriptions read the last performance across all plans. A new plan starts each known exercise from its last weight; only exercises never logged show "calibrate". XP for a plan comes only from that plan's own sessions.
+- **History tab:** a picker switches between plans that have started. The Exercises view lists every logged exercise grouped by movement. Tapping one opens its full history across plans, newest first: date, plan, working sets, best set and load progress.
+
 ## 11. Screens (v1)
 
 1. **Today** — both rings (rank + progress), today's window status and countdown,

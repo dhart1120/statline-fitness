@@ -24,6 +24,9 @@ export const EXERCISES: Exercise[] = [
   { id: 'smith-squat', name: 'Smith squat', type: 'weighted_reps', equipment: 'barbell', pattern: 'squat', increment: 10 },
   { id: 'db-lunge', name: 'DB reverse lunge', type: 'weighted_reps', equipment: 'dumbbell', pattern: 'lunge', increment: 5, perHand: true, maxLoad: 75 },
   { id: 'push-up', name: 'Push-up', type: 'bodyweight_reps', equipment: 'bodyweight', pattern: 'h_push', increment: 1 },
+  { id: 'incline-db', name: 'Incline DB press', type: 'weighted_reps', equipment: 'dumbbell', pattern: 'h_push', increment: 5, perHand: true, maxLoad: 75 },
+  { id: 'cable-lateral', name: 'Cable lateral raise', type: 'weighted_reps', equipment: 'cable', pattern: 'v_push', increment: 5 },
+  { id: 'glute-bridge', name: 'Glute bridge', type: 'bodyweight_reps', equipment: 'bodyweight', pattern: 'hinge', increment: 1 },
 ];
 
 export function phase1Block(startDate: string): Block {

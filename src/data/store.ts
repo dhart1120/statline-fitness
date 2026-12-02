@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { localDate } from '../engine/dates';
-import { blockDay, withScheduleChange } from '../engine/schedule';
+import { addDays, localDate } from '../engine/dates';
+import { blockDay, endDate, scheduleOn, withScheduleChange } from '../engine/schedule';
 import type { Block, Exercise, Session } from '../engine/types';
 import { EXERCISES, phase1Block } from './phase1';
 
@@ -65,7 +65,25 @@ function migrate(d: AppData): AppData {
     if (!day) return s;
     return s.stat === 'strength' ? { ...s, planned: day.template?.exercises } : { ...s, staminaPlan: day.stamina };
   });
-  return { ...d, sessions };
+  // Newer builds add exercises to the starter library (used by pre-built plans).
+  const have = new Set(d.exercises.map((e) => e.id));
+  const exercises = [...d.exercises, ...EXERCISES.filter((e) => !have.has(e.id))];
+  return { ...d, sessions, exercises };
+}
+
+/** Is the block currently running (started, not past its end, not ended early)? */
+export function isRunning(block: Block, today: string): boolean {
+  return block.status === 'active' && !block.endedOn && today <= endDate(block);
+}
+
+export type BlockPhase = 'planned' | 'upcoming' | 'running' | 'completed' | 'ended_early';
+
+export function blockPhase(block: Block, today: string): BlockPhase {
+  if (block.status === 'planned') return 'planned';
+  if (block.endedOn || block.status === 'ended_early') return 'ended_early';
+  if (today < block.startDate) return 'upcoming';
+  if (today > endDate(block)) return 'completed';
+  return 'running';
 }
 
 let data: AppData = load();
@@ -115,11 +133,59 @@ export const store = {
   deleteExercise(id: string) {
     commit({ ...data, exercises: data.exercises.filter((e) => e.id !== id) });
   },
+  /** Add a new, not-yet-started block. */
+  createBlock(block: Block) {
+    commit({ ...data, blocks: [...data.blocks, { ...block, status: 'planned' }] });
+  },
+  duplicateBlock(id: string, newBlockId: string, today: string): Block | undefined {
+    const src = data.blocks.find((b) => b.id === id);
+    if (!src) return undefined;
+    // Bake the schedule in effect at the end of the source block into the copy's base schedule.
+    const { slots, rotation } = scheduleOn(src, endDate({ ...src, endedOn: undefined }));
+    const copy: Block = {
+      ...structuredClone(src),
+      id: newBlockId,
+      name: `${src.name} (copy)`,
+      status: 'planned',
+      startDate: today,
+      slots,
+      rotation,
+      scheduleChanges: [],
+      endedOn: undefined,
+    };
+    commit({ ...data, blocks: [...data.blocks, copy] });
+    return copy;
+  },
+  /**
+   * Start a block on `startDate`. A block still running is ended early first: it keeps today if
+   * you already logged something today, otherwise it ends yesterday (so today isn't a miss).
+   */
+  startBlock(id: string, startDate: string, today: string) {
+    const blocks = data.blocks.map((b) => {
+      if (b.id === id) return { ...b, status: 'active' as const, startDate, scheduleChanges: [], endedOn: undefined };
+      if (b.id === data.activeBlockId && isRunning(b, today)) return endEarly(b, today);
+      return b;
+    });
+    commit({ ...data, blocks, activeBlockId: id });
+  },
+  endBlockEarly(id: string, today: string) {
+    commit({ ...data, blocks: data.blocks.map((b) => (b.id === id ? endEarly(b, today) : b)) });
+  },
+  deleteBlock(id: string) {
+    if (id === data.activeBlockId) return;
+    commit({ ...data, blocks: data.blocks.filter((b) => b.id !== id) });
+  },
   reset() {
     commit(seed());
   },
   exportJson: () => JSON.stringify(data, null, 2),
 };
+
+function endEarly(b: Block, today: string): Block {
+  const loggedToday = data.sessions.some((s) => s.blockId === b.id && s.windowDate === today);
+  const last = loggedToday ? today : addDays(today, -1);
+  return { ...b, status: 'ended_early', endedOn: last < b.startDate ? addDays(b.startDate, -1) : last };
+}
 
 /** In-progress workout survives reloads mid-gym. */
 const DRAFT_KEY = 'fitness-rank:draft';

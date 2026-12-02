@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
-import { computeBlockState, rankFor, ringFor } from './block';
+import { computeBlockState, exerciseHistory, rankFor, ringFor } from './block';
 import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
@@ -320,5 +320,60 @@ describe('weekly XP budgets', () => {
     const days = blockDays(edited);
     const total = days.filter((d) => d.kind === 'strength').reduce((sum, d) => sum + baseXp(edited, 'strength', d.week, days), 0);
     expect(total).toBeCloseTo(1000);
+  });
+});
+
+describe('multiple blocks', () => {
+  const dayA = block.templates.A!;
+  const liftSession = (blockId: string, date: string, reps: number): Session => ({
+    id: `${blockId}-${date}`,
+    blockId,
+    windowDate: date,
+    loggedAt: `${date}T07:00:00`,
+    stat: 'strength',
+    templateId: 'A',
+    planned: dayA.exercises,
+    entries: dayA.exercises.map((p) => ({
+      plannedExerciseId: p.id,
+      exerciseId: p.exerciseId,
+      swap: 'none',
+      sets: Array.from({ length: p.sets }, () =>
+        ex[p.exerciseId]!.type === 'timed_hold' ? { seconds: p.min } : { load: 50, reps },
+      ),
+    })),
+  });
+
+  it('stops counting days (and misses) after an early end', () => {
+    const ended = { ...block, endedOn: addDays(START, 2) };
+    const state = computeBlockState(ended, [], ex, { today: addDays(START, 20), minutes: 600 });
+    expect(state.days).toHaveLength(3);
+    expect(state.days.filter((d) => d.status === 'missed')).toHaveLength(3);
+  });
+
+  it('keeps full weekly budgets when ended early', () => {
+    const ended = { ...block, endedOn: START };
+    const state = computeBlockState(ended, [liftSession(block.id, START, 10)], ex, { today: START, minutes: 600 });
+    expect(state.strength.xp).toBeCloseTo(1000 / 18);
+  });
+
+  it('carries last performance from an earlier block into a new one', () => {
+    const next = { ...phase1Block('2027-01-18'), id: 'phase-2' }; // a Monday, Day A
+    const old = liftSession(block.id, START, 12);
+    const state = computeBlockState(next, [old, liftSession('phase-2', '2027-01-18', 12)], ex, {
+      today: '2027-01-18',
+      minutes: 600,
+    });
+    const entries = state.days[0]!.best!.result.entries!;
+    expect(entries[0]!.rx).toMatchObject({ kind: 'jump', load: 50 }); // not calibration
+  });
+
+  it('only scores sessions that belong to the block', () => {
+    const state = computeBlockState(block, [liftSession('other', START, 10)], ex, { today: START, minutes: 600 });
+    expect(state.strength.xp).toBe(0);
+  });
+
+  it('lists exercise history newest first across blocks', () => {
+    const h = exerciseHistory('leg-press', [liftSession(block.id, START, 10), liftSession('phase-2', '2027-01-18', 12)]);
+    expect(h.map((x) => x.session.windowDate)).toEqual(['2027-01-18', START]);
   });
 });

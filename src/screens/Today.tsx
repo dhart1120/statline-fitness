@@ -15,7 +15,15 @@ export function fmtDate(date: string) {
   return `${WD_LONG[weekdayOf(date)]} ${months[m - 1]} ${d}`;
 }
 
-export function TodayScreen({ data, block, exercises, state, clock, onLog }: AppCtx & { onLog: (s: Stat) => void }) {
+export function TodayScreen({
+  data,
+  block,
+  exercises,
+  state,
+  clock,
+  onLog,
+  onPlans,
+}: AppCtx & { onLog: (s: Stat) => void; onPlans: () => void }) {
   const today = blockDay(block, clock.today);
   const todayResult = state.days.find((d) => d.day.date === clock.today);
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
@@ -61,12 +69,25 @@ export function TodayScreen({ data, block, exercises, state, clock, onLog }: App
           <div className="card rest-card">
             {Icon.clock(28)}
             <div>
-              <b>{afterEnd ? 'Block complete' : beforeStart ? 'Block hasn’t started' : 'Rest day'}</b>
+              <b>
+                {afterEnd
+                  ? `${block.name} ${block.endedOn ? 'ended' : 'complete'}`
+                  : beforeStart
+                    ? `${block.name} starts ${fmtDate(block.startDate)}`
+                    : 'Rest day'}
+              </b>
               <p className="note" style={{ margin: '4px 0 0' }}>
                 {afterEnd
-                  ? 'Nothing left to do in this block.'
-                  : `Nothing scheduled today — rest and recover.${nextAny ? ` Next up: ${fmtDate(nextAny.date)} · ${nextAny.template?.name ?? 'Cardio'}.` : ''}`}
+                  ? `Final ranks: Strength ${state.strength.rank}/4 · Cardio ${state.stamina.rank}/4. No workout windows until you start your next plan.`
+                  : beforeStart
+                    ? 'No workout windows until then.'
+                    : `Nothing scheduled today — rest and recover.${nextAny ? ` Next up: ${fmtDate(nextAny.date)} · ${nextAny.template?.name ?? 'Cardio'}.` : ''}`}
               </p>
+              {afterEnd && (
+                <button className="btn small strength" style={{ marginTop: 10 }} onClick={onPlans}>
+                  Choose next plan
+                </button>
+              )}
             </div>
           </div>
         </>
@@ -111,7 +132,7 @@ export function TodayScreen({ data, block, exercises, state, clock, onLog }: App
 function StrengthPlan({ ctx }: { ctx: AppCtx }) {
   const { block, exercises, data, clock } = ctx;
   const day = blockDay(block, clock.today)!;
-  const prior = data.sessions.filter((s) => s.blockId === block.id && s.windowDate < clock.today).sort(chronological);
+  const prior = data.sessions.filter((s) => s.windowDate < clock.today).sort(chronological);
   const rxs = prescriptionsFor(day, exercises, prior);
   return (
     <>

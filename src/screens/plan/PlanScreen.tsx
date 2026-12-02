@@ -3,17 +3,21 @@ import type { AppCtx } from '../../App';
 import { addDays } from '../../engine/dates';
 import { scheduleOn } from '../../engine/schedule';
 import type { Block, SlotKind, Weekday } from '../../engine/types';
-import { newId, store } from '../../data/store';
-import { NumStepper } from './fields';
+import { blockPhase, newId, store } from '../../data/store';
+import { NumStepper, PageHead } from './fields';
+import { NewPlan, PlansList, StartPlan, BlockActions } from './Plans';
 import { TemplateEditor } from './TemplateEditor';
 import { StaminaEditor } from './StaminaEditor';
 import { ExerciseLibrary } from './ExerciseLibrary';
 import { fmtDate } from '../Today';
 
-type View =
-  | { kind: 'overview' }
-  | { kind: 'template'; id: string }
-  | { kind: 'stamina'; weekday: Weekday }
+export type View =
+  | { kind: 'plans' }
+  | { kind: 'new' }
+  | { kind: 'block'; blockId: string }
+  | { kind: 'start'; blockId: string }
+  | { kind: 'template'; blockId: string; id: string }
+  | { kind: 'stamina'; blockId: string; weekday: Weekday }
   | { kind: 'library' };
 
 export const WEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -25,24 +29,48 @@ const KIND_LABEL: Record<SlotKind, string> = { strength: 'Lift', stamina: 'Cardi
 
 /** Date from which schedule edits apply: day 0 before the block starts, otherwise tomorrow. */
 export function scheduleEditFrom(block: Block, today: string): string {
-  return today < block.startDate ? block.startDate : addDays(today, 1);
+  return block.status === 'planned' || today < block.startDate ? block.startDate : addDays(today, 1);
 }
 
 export function PlanScreen(ctx: AppCtx) {
-  const [view, setView] = useState<View>({ kind: 'overview' });
+  const [view, setView] = useState<View>({ kind: 'plans' });
   const go = (v: View) => {
     setView(v);
     window.scrollTo(0, 0);
   };
-  const back = () => go({ kind: 'overview' });
+  const toPlans = () => go({ kind: 'plans' });
+  const blockFor = (id: string) => ctx.data.blocks.find((b) => b.id === id);
 
-  if (view.kind === 'template') return <TemplateEditor {...ctx} templateId={view.id} onBack={back} />;
-  if (view.kind === 'stamina') return <StaminaEditor {...ctx} weekday={view.weekday} onBack={back} />;
-  if (view.kind === 'library') return <ExerciseLibrary {...ctx} onBack={back} />;
-  return <Overview {...ctx} go={go} />;
+  if (view.kind === 'new') return <NewPlan {...ctx} go={go} />;
+  if (view.kind === 'library') return <ExerciseLibrary {...ctx} onBack={toPlans} />;
+  if (view.kind === 'plans') return <PlansList {...ctx} go={go} />;
+
+  const block = blockFor(view.blockId);
+  if (!block) return <PlansList {...ctx} go={go} />;
+  const bctx = { ...ctx, block };
+  const toBlock = () => go({ kind: 'block', blockId: block.id });
+
+  if (view.kind === 'start') return <StartPlan {...bctx} onDone={toPlans} onBack={toBlock} />;
+  if (view.kind === 'template') return <TemplateEditor {...bctx} templateId={view.id} onBack={toBlock} />;
+  if (view.kind === 'stamina') return <StaminaEditor {...bctx} weekday={view.weekday} onBack={toBlock} />;
+  return <BlockEditor {...bctx} go={go} onBack={toPlans} />;
 }
 
-function Overview({ block, clock, go }: AppCtx & { go: (v: View) => void }) {
+function BlockEditor({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View) => void; onBack: () => void }) {
+  const phase = blockPhase(block, clock.today);
+  const past = phase === 'completed' || phase === 'ended_early';
+  if (past) {
+    return (
+      <>
+        <PageHead title={block.name} onBack={onBack} />
+        <BlockActions {...rest} block={block} clock={clock} go={go} />
+      </>
+    );
+  }
+  return <Overview {...rest} block={block} clock={clock} go={go} onBack={onBack} />;
+}
+
+function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View) => void; onBack: () => void }) {
   const from = scheduleEditFrom(block, clock.today);
   const running = from !== block.startDate;
   const { slots, rotation } = scheduleOn(block, from);
@@ -66,7 +94,7 @@ function Overview({ block, clock, go }: AppCtx & { go: (v: View) => void }) {
     store.updateBlock(block.id, {
       templates: { ...block.templates, [letter]: { id: letter, name: `Day ${letter}`, exercises: [] } },
     });
-    go({ kind: 'template', id: letter });
+    go({ kind: 'template', blockId: block.id, id: letter });
   };
 
   const weeks = block.weeks;
@@ -79,14 +107,18 @@ function Overview({ block, clock, go }: AppCtx & { go: (v: View) => void }) {
 
   return (
     <>
-      <header className="header">
-        <div>
-          <h1>Plan</h1>
-          <div className="sub" style={{ color: 'var(--muted)', fontWeight: 500 }}>
-            {block.name} · starts {fmtDate(block.startDate)}
-          </div>
-        </div>
-      </header>
+      <PageHead
+        title={
+          <input
+            className="title-input"
+            value={block.name}
+            aria-label="Plan name"
+            onChange={(e) => store.updateBlock(block.id, { name: e.target.value })}
+          />
+        }
+        onBack={onBack}
+      />
+      <BlockActions {...rest} block={block} clock={clock} go={go} />
 
       <div className="section-label">Weekly schedule</div>
       <div className="card">
@@ -107,7 +139,7 @@ function Overview({ block, clock, go }: AppCtx & { go: (v: View) => void }) {
       <div className="section-label">Workouts</div>
       <div className="card">
         {templates.map((t) => (
-          <button className="nav-row" key={t.id} onClick={() => go({ kind: 'template', id: t.id })}>
+          <button className="nav-row" key={t.id} onClick={() => go({ kind: 'template', blockId: block.id, id: t.id })}>
             <span>{t.name}</span>
             <span className="rx">{t.exercises.length} exercises ›</span>
           </button>
@@ -160,7 +192,7 @@ function Overview({ block, clock, go }: AppCtx & { go: (v: View) => void }) {
         {WEEK.filter((wd) => slots[wd] === 'stamina').map((wd) => {
           const s = block.staminaDays[wd];
           return (
-            <button className="nav-row" key={wd} onClick={() => go({ kind: 'stamina', weekday: wd })}>
+            <button className="nav-row" key={wd} onClick={() => go({ kind: 'stamina', blockId: block.id, weekday: wd })}>
               <span>{WD_SHORT[wd]}</span>
               <span className="rx">
                 {s ? `${s.targetMin}${s.maxMin ? `–${s.maxMin}` : ''} min · ${s.checklist.length} to-do` : 'Not set'} ›
@@ -201,13 +233,6 @@ function Overview({ block, clock, go }: AppCtx & { go: (v: View) => void }) {
         </div>
       </div>
 
-      <div className="section-label">Exercises</div>
-      <div className="card">
-        <button className="nav-row" onClick={() => go({ kind: 'library' })}>
-          <span>Exercise library</span>
-          <span className="rx">›</span>
-        </button>
-      </div>
     </>
   );
 }
