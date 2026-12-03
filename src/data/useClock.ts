@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Clock } from '../engine/block';
 import { localDate, minutesOfDay, parseTime } from '../engine/dates';
 import type { Profile } from './store';
+import { testingTools } from '../flags';
 
 /** Current local date/time, re-rendering every 30 s. Honors the testing override. */
 export function useClock(profile: Profile): Clock {
@@ -10,7 +11,7 @@ export function useClock(profile: Profile): Clock {
     const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
   }, []);
-  const o = profile.clockOverride;
+  const o = testingTools ? profile.clockOverride : undefined;
   if (o) return { today: o.date, minutes: parseTime(o.time) };
   return { today: localDate(now), minutes: minutesOfDay(now) };
 }
