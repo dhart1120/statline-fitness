@@ -5,7 +5,7 @@ import { chronological, computeBlockState, currentStreak, type DayResult, type S
 import { weekdayOf } from '../engine/dates';
 import { blockDay, effortForWeek, endDate } from '../engine/schedule';
 import { prescriptionsFor } from '../engine/session';
-import type { Stat } from '../engine/types';
+import type { PlannedExercise, Stat } from '../engine/types';
 import { windowInfo, type WindowInfo } from '../data/useClock';
 import { Icon, Ring, RxTag, rankLabel, rxText } from '../ui/components';
 
@@ -149,6 +149,17 @@ export function TodayScreen({
   );
 }
 
+/** Consecutive exercises sharing a superset group, in order. */
+function groupSupersets(list: PlannedExercise[]): PlannedExercise[][] {
+  const groups: PlannedExercise[][] = [];
+  for (const p of list) {
+    const last = groups.at(-1);
+    if (p.supersetGroup !== undefined && last?.[0]?.supersetGroup === p.supersetGroup) last.push(p);
+    else groups.push([p]);
+  }
+  return groups;
+}
+
 function StrengthPlan({ ctx }: { ctx: AppCtx }) {
   const { block, exercises, data, clock } = ctx;
   const day = blockDay(block, clock.today)!;
@@ -157,16 +168,26 @@ function StrengthPlan({ ctx }: { ctx: AppCtx }) {
   return (
     <>
       <div className="note" style={{ marginBottom: 6 }}>{day.template!.name}</div>
-      {day.template!.exercises.map((p) => {
-        const ex = exercises[p.exerciseId]!;
-        return (
-          <div className="plan-item" key={p.id}>
-            <span>
-              {ex.name}
-              <RxTag rx={rxs[p.id]} />
-            </span>
-            <span className="rx">{rxText(p, ex, rxs[p.id])}</span>
+      {groupSupersets(day.template!.exercises).map((g) => {
+        const items = g.map((p) => {
+          const ex = exercises[p.exerciseId]!;
+          return (
+            <div className="plan-item" key={p.id}>
+              <span>
+                {ex.name}
+                <RxTag rx={rxs[p.id]} />
+              </span>
+              <span className="rx">{rxText(p, ex, rxs[p.id])}</span>
+            </div>
+          );
+        });
+        return g.length > 1 ? (
+          <div className="plan-superset" key={g[0]!.id}>
+            <span className="ss-label">Superset</span>
+            {items}
           </div>
+        ) : (
+          items
         );
       })}
     </>
