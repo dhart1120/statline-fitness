@@ -74,7 +74,7 @@ export default function App() {
       <div style={{ display: logCtx ? 'none' : undefined }}>
         <>
           <div className="app">
-            {tab === 'today' && <TodayScreen {...ctx} onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })} onPlans={() => setTab('plan')} />}
+            {tab === 'today' && <TodayScreen {...ctx} onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })} onPlans={() => setTab('plan')} onSettings={() => setTab('settings')} />}
             {tab === 'history' && <HistoryScreen {...ctx} onLog={openLog} />}
             {tab === 'plan' && <PlanScreen {...ctx} />}
             {tab === 'settings' && <SettingsScreen {...ctx} />}

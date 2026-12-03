@@ -41,7 +41,7 @@ button { cursor: pointer; }
 .header .sub { font-size: 14px; font-weight: 600; }
 .avatar {
   width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-  background: linear-gradient(135deg, var(--strength), var(--stamina)); color: #111; font-weight: 800;
+  background: linear-gradient(135deg, var(--strength), var(--stamina)); color: #111; font-weight: 800; border: 0; padding: 0; font-size: 16px;
 }
 .section-label { color: var(--muted); font-size: 14px; margin: 18px 2px 8px; }
 

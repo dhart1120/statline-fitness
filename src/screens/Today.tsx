@@ -25,7 +25,8 @@ export function TodayScreen({
   clock,
   onLog,
   onPlans,
-}: AppCtx & { onLog: (s: Stat, sessionId?: string) => void; onPlans: () => void }) {
+  onSettings,
+}: AppCtx & { onLog: (s: Stat, sessionId?: string) => void; onPlans: () => void; onSettings: () => void }) {
   const today = blockDay(block, clock.today);
   const todayResult = state.days.find((d) => d.day.date === clock.today);
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
@@ -52,7 +53,9 @@ export function TodayScreen({
     <>
       <header className="header">
         <h1 className="app-title">{APP_NAME}</h1>
-        <div className="avatar">{data.profile.name.slice(0, 1).toUpperCase()}</div>
+        <button className="avatar" onClick={onSettings} aria-label="Settings">
+          {data.profile.name.slice(0, 1).toUpperCase()}
+        </button>
       </header>
 
       <div className="section-label">
