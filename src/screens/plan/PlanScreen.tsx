@@ -203,7 +203,7 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
         {!WEEK.some((wd) => slots[wd] === 'stamina') && <p className="note">No cardio days in the schedule.</p>}
       </div>
 
-      <div className="section-label">Block</div>
+      <div className="section-label">Length &amp; effort</div>
       <div className="card">
         <div className="form-row">
           <label>Length</label>

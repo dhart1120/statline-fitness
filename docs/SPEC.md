@@ -9,18 +9,18 @@ Status: **draft for review** · Last updated: 2026-12-02
 
 ## 1. Concept
 
-You follow a **training block** (e.g. a 6-week plan). Every scheduled day has a
+You follow a **plan** with a fixed length (e.g. 6 weeks). Every scheduled day has a
 **workout window**. Training inside the window earns XP for one of two stats:
 
 - **Strength** ← lifting sessions
 - **Stamina** ← cardio sessions (scored on time)
 
-Each stat has a **rank from 1/4 to 4/4** shown as a ring. Every block starts at 1/4.
-Reaching **4/4 means you executed the block well** (≥ 90% of the block's expected XP).
+Each stat has a **rank from 1/4 to 4/4** shown as a ring. Every plan starts at 1/4.
+Reaching **4/4 means you executed the plan well** (≥ 90% of the plan's expected XP).
 Missing a window costs XP and can drop a rank. Beating your previous numbers
 (progressive overload) earns bonus XP, which is also how you recover from a miss.
 
-Long-term progress lives in **block history** (final ranks per block), **real lift
+Long-term progress lives in **plan history** (final ranks per plan), **real lift
 progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 
 ### Design principles
@@ -30,7 +30,7 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
    rule (more reps in range, earned weight jumps), not raw extra sets.
 4. **Plans are firm, life is not.** Swaps are allowed and isolated to the exercise
    they touch.
-5. **Pacing is plan-independent.** Rank thresholds are a % of each block's expected
+5. **Pacing is plan-independent.** Rank thresholds are a % of each plan's expected
    XP, so a 3-day and a 6-day plan rank at the same pace.
 6. **Edits never rewrite history.** Logged sessions keep a snapshot of the plan they were
    done against; schedule changes apply from tomorrow; XP budgets are per week.
@@ -41,21 +41,21 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 
 | Term | Meaning |
 |---|---|
-| **Block** | A plan with a fixed length (weeks), schedule, templates, and progression rules. Ranks reset per block. |
+| **Plan** | A fixed length (weeks), weekly schedule, workouts (templates), and progression rules. Ranks reset per plan. Called a "block" in code. |
 | **Template** | A named workout (Day A, Day B) — an ordered list of planned exercises. |
 | **Slot** | A scheduled weekday with a kind: `strength`, `stamina`, or `rest`. |
 | **Rotation** | The order templates cycle through strength slots (e.g. `[A, B]` → A/B/A, B/A/B). |
 | **Window** | The time range on a scheduled day in which a session must be logged. |
 | **Session** | One logged workout inside a window. |
 | **Entry** | One exercise within a session (with its sets). |
-| **Expected XP** | XP for full credit on every scheduled session of a stat, excluding bonuses. Fixed at **1000 per stat per block**. |
+| **Expected XP** | XP for full credit on every scheduled session of a stat, excluding bonuses. Fixed at **1000 per stat per plan**. |
 | **Base XP** | That week's share of expected XP (1000 ÷ weeks) ÷ that week's scheduled sessions for the stat. |
 
 ---
 
-## 3. Blocks & schedule
+## 3. Plans & schedule
 
-A block defines:
+A plan defines:
 
 - `name`, `startDate`, `weeks`
 - `slots`: weekday → `strength` | `stamina` | `rest`
@@ -65,7 +65,7 @@ A block defines:
 - `weeklyEffort`: target reps-in-reserve (RIR) by week (informational in v1)
 - `unlocks`: milestone rules (see §9)
 
-**Template assignment.** The *k*-th strength slot of the block (0-indexed across all
+**Template assignment.** The *k*-th strength slot of the plan (0-indexed across all
 weeks) uses `rotation[k % rotation.length]`. With Mon/Wed/Fri slots and rotation
 `[A, B]` this naturally yields A/B/A, then B/A/B.
 
@@ -73,8 +73,8 @@ weeks) uses `rotation[k % rotation.length]`. With Mon/Wed/Fri slots and rotation
 configurable per user (and optionally per weekday). Rest days have no window and
 no penalty.
 
-**Block lifecycle.** `planned` → `active` → `completed` | `ended_early`.
-Only one active block at a time. The next block can be queued (e.g. Phase 2).
+**Plan lifecycle.** `planned` → `active` → `completed` | `ended_early`.
+Only one active plan at a time. The next plan can be queued (e.g. Phase 2).
 
 ---
 
@@ -104,14 +104,14 @@ Warm-up sets never count toward scoring.
 
 ## 5. Scoring
 
-All scoring is a **pure, deterministic function** of the block definition and the
+All scoring is a **pure, deterministic function** of the plan definition and the
 logged sessions, so it can be unit-tested and recomputed at any time.
 
 ### 5.1 Strength — per exercise
 
 Uses **double progression**. For a planned exercise with `sets = n`,
 range `[repMin, repMax]`, and the **last non-swap performance of that exercise in this
-block**:
+plan**:
 
 **Prescription (today's target)**
 - **No history** (calibration): target = `n × repMin` reps at the weight you choose.
@@ -168,7 +168,7 @@ entry. No server needed.
 
 ### 5.6 XP → rank
 
-Per stat, per block, XP is the sum of ledger entries (session XP + misses).
+Per stat, per plan, XP is the sum of session XP and miss penalties.
 
 | Rank | XP threshold | % of expected |
 |---|---|---|
@@ -185,7 +185,7 @@ progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
 - 18 strength sessions → base ≈ **55.6 XP**; 18 stamina sessions → base ≈ **55.6 XP**
 - Perfect attendance, no bonuses → 1000 XP → 4/4 (with 100 XP of slack)
 - One missed lift → −111 → 889 → just under 4/4; recoverable with ~2 sessions' worth
-  of bonus spread over the block (e.g. a few weight jumps)
+  of bonus spread over the plan (e.g. a few weight jumps)
 - Two misses → 778 → 4/4 needs strong, consistent progression
 
 ### 5.8 Tunable constants
@@ -209,13 +209,13 @@ progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
 | Situation | Behavior |
 |---|---|
 | **One-day swap** (machine broken, DB instead of barbell) | Pick a replacement — suggested from the same `movementPattern`. Scored as completion (`n × repMin` at chosen load), `b = 0`. The original exercise's history is untouched; the replacement builds its own history. |
-| **Permanent swap** mid-block | Replace the planned exercise for the rest of the block. The new exercise gets one calibration session. |
+| **Permanent swap** mid-plan | Replace the planned exercise for the rest of the plan. The new exercise gets one calibration session. |
 | **Alternatives** in template ("dead bug or cable crunch") | Either counts as on-plan; each keeps separate history. |
 | **Skip an exercise** | Scores 0 in the session average. |
 | **Off-plan workout** in a scheduled window | Counts as the session: Full tier with base XP only (`B = 0`) if completed, so the window is saved but staying on plan pays more. |
 | **Workout on a rest day** | Logged for history, 0 XP, no penalty. |
 | **Multiple sessions in one window** | Only the best-scoring one counts. |
-| **End block early** | Ranks are recorded as-is in history; next block starts at 1/4. |
+| **End plan early** | Ranks are recorded as-is in history; next plan starts at 1/4. |
 | **Edit a past session** | Allowed; XP/ranks are recomputed from the ledger. |
 
 ---
@@ -239,71 +239,59 @@ Later: suggest a harder variation (e.g. goblet squat → Smith squat).
 
 ## 9. Unlocks & achievements
 
-Rules attached to exercises, evaluated after each session, persisting across blocks.
+Rules attached to exercises, evaluated after each session, persisting across plans.
 
 - **Exercise unlock** — e.g. *Lat pulldown: 12 clean reps at ≥ bodyweight* →
   unlock **Negative pull-ups** (requires `bodyweightLb` in profile).
-- **Block achievements** — "Perfect attendance", "4/4 Strength", "First weight jump".
-- **Lifetime** — "10 blocks completed", "Bench +20 lb".
+- **Plan achievements** — "Perfect attendance", "4/4 Strength", "First weight jump".
+- **Lifetime** — "10 plans completed", "Bench +20 lb".
 
 Unlocked exercises become available in the plan editor; the app can suggest adding
-them to the current or next block.
+them to the current or next plan.
 
 ---
 
 ## 10. Data model (Firestore)
 
-All data under the signed-in user. Offline persistence enabled.
+All data lives under the signed-in user, with Firestore's offline cache enabled. Stored field
+names still say "block" (`blockId`, `activeBlockId`, `Block` in code); they mean a plan.
 
 ```
 users/{uid}
-  displayName, bodyweightLb, timezone, units ('lb'),
-  windowStart ('04:00'), windowEnd ('23:59'),
-  lastEvaluatedDate
+  profile: { name, windowStart ('04:00'), windowEnd ('23:59'), clockOverride? },
+  exercises: [Exercise],             // name, type, equipment, pattern, perHand?, increment, maxLoad?
+  blocks: [Plan],                    // every plan, past and future
+  activeBlockId
 
-users/{uid}/exercises/{exerciseId}
-  name, type, equipment, movementPattern, perHand, increment, maxLoad?
-
-users/{uid}/blocks/{blockId}
-  name, status, startDate, weeks,
+Plan
+  id, name, status ('planned'|'active'|'completed'|'ended_early'), startDate, weeks, endedOn?,
   slots: { mon: 'strength', tue: 'stamina', ..., sun: 'rest' },
   rotation: ['A', 'B'],
   templates: { A: { name, exercises: [PlannedExercise] }, B: {...} },
   staminaDays: { tue: { targetMin, maxMin?, activities[], checklist[] }, ... },
   weeklyEffort: [3,3,3,2,2,2],
-  finalRanks?: { strength, stamina }          // set on completion
+  notes?, scheduleChanges?          // schedule edits that apply from a date on
 
-users/{uid}/blocks/{blockId}/sessions/{sessionId}
-  windowDate ('2026-12-07'), loggedAt, stat ('strength'|'stamina'),
-  templateId?, offPlan (bool),
-  entries: [{ plannedExerciseId, exerciseId, swap ('none'|'oneDay'|'permanent'),
-              skipped, sets: [{ reps?, seconds?, load?, rir?, warmup }] }],
-  cardio?: { minutes, activity }, checklist?: { [item]: bool },
-  // derived, cached for display:
-  score, tier, bonus, xp
-
-users/{uid}/blocks/{blockId}/ledger/{entryId}
-  date, stat, amount, reason ('session'|'miss'), sessionId?
-
-users/{uid}/achievements/{achievementId}
-  unlockedAt, blockId?, detail
+users/{uid}/sessions/{sessionId}
+  blockId, windowDate ('2026-12-07'), loggedAt, stat ('strength'|'stamina'),
+  templateId?, offPlan?, outsideWindow?,
+  planned / staminaPlan             // snapshot of what was prescribed that day
+  entries: [{ plannedExerciseId, exerciseId, skipped, note?,
+              sets: [{ reps?, seconds?, load?, warmup?, failed? }] }],
+  cardio?: { minutes, activity }, checklist?: { [item]: bool }
 ```
 
-The ledger is the source of truth for XP and can be fully rebuilt from sessions and
-missed windows.
-
-> **v0.1 implementation note:** the first pass stores data in localStorage behind a small store
-> module (`src/data/store.ts`) and derives the ledger in memory from sessions on every render
-> (`computeBlockState`), so no ledger collection or lazy miss evaluation is needed yet. Firestore
-> replaces the store module next.
+Nothing derived is stored. XP, misses, ranks, streaks and prescriptions are recomputed from the
+plans and sessions on every render (`computeBlockState`), so editing a past session or adding a
+forgotten one reflows everything after it.
 
 ---
 
 ## 10a. Plan editing
 
-The **Plan** tab edits the active block:
+The **Plan** tab edits the active plan:
 
-- **Weekly schedule** — tap a weekday to cycle Lift → Cardio → Rest. Before the block starts
+- **Weekly schedule** — tap a weekday to cycle Lift → Cardio → Rest. Before the plan starts
   this replaces the base schedule; once running it is stored as a `ScheduleChange` effective
   **tomorrow**, so today and past days keep their meaning.
 - **Lift rotation** — ordered list of workouts that strength days cycle through.
@@ -311,7 +299,7 @@ The **Plan** tab edits the active block:
   ramp-up prompt, superset-with-next, and alternatives (same movement pattern).
   Workouts in any rotation can't be deleted.
 - **Cardio days** — target minutes, optional bonus cap, note, activities, required checklist.
-- **Block** — length in weeks and target reps in reserve per week.
+- **Length & effort** — length in weeks and target reps in reserve per week.
 - **Exercise library** — add/edit exercises (logging type, equipment, movement pattern,
   per-hand, heaviest available, hold step). Exercises used in a workout or a logged session
   can't be deleted.
@@ -323,7 +311,7 @@ Sessions saved before snapshots existed are back-filled on load.
 **Weekly XP budgets.** Base XP is `EXPECTED_XP / weeks / sessionsThatWeek`, so adding or
 removing sessions in later weeks can't change what earlier sessions earned, and perfect
 attendance still totals 1000. Known edge: a mid-week edit can shift base XP for earlier days in
-that same block-week, and changing block length rescales every week's budget.
+that same plan week, and changing plan length rescales every week's budget.
 
 ## 10b. Plan management
 
@@ -348,10 +336,10 @@ that same block-week, and changing block length rescales every week's budget.
    today's prescription ("Day A: Leg press 3×10 @ 190 ↑"), Start button.
 2. **Log session** — exercise-by-exercise set entry, pre-filled with targets; swap /
    skip per exercise; superset grouping; warm-up toggle; finish → score + XP summary.
-3. **Block** — calendar of the block: each day credited / partial / missed / upcoming;
+3. **History** — calendar of all plans: each day credited / partial / missed / upcoming;
    XP curve vs. the 90% target line.
-4. **Plan** — schedule, rotation, workouts, cardio days, block length/effort, exercise library (§10a).
-5. **Progress** — per-exercise load/rep history, block history with final ranks,
+4. **Plan** — schedule, rotation, workouts, cardio days, plan length/effort, exercise library (§10a).
+5. **Progress** — per-exercise load/rep history, plan history with final ranks,
    achievements.
 6. **Settings** — profile, bodyweight, window times, sign-out.
 
@@ -373,12 +361,12 @@ that same block-week, and changing block length rescales every week's budget.
 
 ### v1 (MVP)
 - Google sign-in, Firestore sync, installable PWA, offline logging
-- Block + template editor; Phase 1 seeded as a sample
+- Plan + workout editor; Phase 1 seeded as a sample
 - Strength logging with double-progression prescriptions
 - Stamina logging (minutes + checklist)
 - Scoring, tiers, misses (lazy evaluation), XP ledger, rings and ranks
 - One-day swaps, skips, off-plan sessions
-- Block history
+- Plan history
 
 ### Later
 - Push notifications (window opening / closing reminders)
@@ -391,7 +379,7 @@ that same block-week, and changing block length rescales every week's budget.
 
 ---
 
-## 14. Sample block — Phase 1
+## 14. Sample plan — Phase 1
 
 ```yaml
 name: Phase 1
@@ -451,7 +439,7 @@ exerciseLibrary:
 unlocks:
   - when: { exercise: Lat pulldown, reps: 12, loadAtLeast: bodyweight }
     unlock: Negative pull-ups
-  - when: { block: Phase 2, note: "if shoulders feel fine" }
+  - when: { plan: Phase 2, note: "if shoulders feel fine" }
     unlock: Dips            # manual unlock
 
 notes:

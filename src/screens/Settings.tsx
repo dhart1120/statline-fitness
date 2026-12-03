@@ -60,7 +60,7 @@ export function SettingsScreen({ data, block }: AppCtx) {
         </div>
       </div>
 
-      <div className="section-label">Block</div>
+      <div className="section-label">Plan</div>
       <div className="card">
         <div className="form-row">
           <label htmlFor="start">{block.name} start date</label>

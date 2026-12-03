@@ -46,7 +46,7 @@ export function TodayScreen({
   const headline = beforeStart
     ? `Starts ${fmtDate(block.startDate)}`
     : afterEnd
-      ? 'Block complete'
+      ? 'Plan complete'
       : `${block.name} · Week ${(today?.week ?? 0) + 1} of ${block.weeks}`;
   return (
     <>

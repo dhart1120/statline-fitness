@@ -1,7 +1,7 @@
 # Statline
 
 A workout tracker with game-style ranks: daily workout windows, separate Strength and Cardio
-ranks (1/4 → 4/4 per training block), and XP rings that fill from progressive overload.
+ranks (1/4 → 4/4 per plan), and XP rings that fill from progressive overload.
 
 Design: [docs/SPEC.md](docs/SPEC.md)
 
@@ -20,7 +20,7 @@ Settings → Testing → "Pretend date/time" lets you jump the clock to try miss
 
 - `src/engine/` — pure scoring logic (schedule, double progression, tiers, XP ledger, ranks). No React.
 - `src/data/` — local persistence (localStorage for now), Phase 1 seed plan, clock/window helpers.
-- `src/screens/` — Today, workout loggers, Block calendar, Settings.
+- `src/screens/` — Today, workout loggers, History calendar, Plan editor, Settings.
 
 ## Deploy (Firebase Hosting)
 
