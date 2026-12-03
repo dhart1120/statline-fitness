@@ -194,7 +194,8 @@ export const store = {
   },
   deleteBlock(id: string) {
     if (id === data.activeBlockId) return;
-    commit({ ...data, blocks: data.blocks.filter((b) => b.id !== id) });
+    // Its logged workouts go with it: nothing else shows sessions without their plan.
+    commit({ ...data, blocks: data.blocks.filter((b) => b.id !== id), sessions: data.sessions.filter((s) => s.blockId !== id) });
   },
   reset() {
     commit(seed(data.profile.name));

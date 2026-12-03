@@ -183,22 +183,9 @@ export function BlockActions(ctx: AppCtx & { go: (v: View) => void }) {
       </div>
       <div className="ex-tools">
         {phase === 'planned' && (
-          <>
-            <button className="btn small strength" onClick={() => go({ kind: 'start', blockId: block.id })}>
-              Start this plan
-            </button>
-            <button
-              className="btn ghost small"
-              style={{ color: 'var(--bad)' }}
-              onClick={() => {
-                if (!confirm(`Delete ${block.name}? This can’t be undone.`)) return;
-                store.deleteBlock(block.id);
-                go({ kind: 'plans' });
-              }}
-            >
-              Delete
-            </button>
-          </>
+          <button className="btn small strength" onClick={() => go({ kind: 'start', blockId: block.id })}>
+            Start this plan
+          </button>
         )}
         {phase === 'upcoming' && !hasSessions && (
           <button className="btn ghost small" onClick={() => go({ kind: 'start', blockId: block.id })}>
@@ -226,6 +213,21 @@ export function BlockActions(ctx: AppCtx & { go: (v: View) => void }) {
             }}
           >
             Copy as new plan
+          </button>
+        )}
+        {block.id !== data.activeBlockId && (
+          <button
+            className="btn ghost small"
+            style={{ color: 'var(--bad)' }}
+            onClick={() => {
+              const n = data.sessions.filter((s) => s.blockId === block.id).length;
+              const logged = n ? ` Its ${n} logged workout${n === 1 ? '' : 's'} will be deleted too.` : '';
+              if (!confirm(`Delete ${block.name}?${logged} This can’t be undone.`)) return;
+              store.deleteBlock(block.id);
+              go({ kind: 'plans' });
+            }}
+          >
+            Delete plan
           </button>
         )}
       </div>
