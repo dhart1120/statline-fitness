@@ -46,15 +46,6 @@ export function SettingsScreen({ data, block }: AppCtx) {
           <label htmlFor="name">Name</label>
           <input id="name" value={p.name} onChange={(e) => store.updateProfile({ name: e.target.value })} />
         </div>
-        <div className="form-row">
-          <label htmlFor="bw">Bodyweight (lb)</label>
-          <input
-            id="bw"
-            inputMode="decimal"
-            value={p.bodyweightLb ?? ''}
-            onChange={(e) => store.updateProfile({ bodyweightLb: e.target.value ? Number(e.target.value) : undefined })}
-          />
-        </div>
       </div>
 
       <div className="section-label">Workout window</div>

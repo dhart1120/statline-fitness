@@ -7,7 +7,6 @@ import { cloudEnabled } from './firebase';
 
 export interface Profile {
   name: string;
-  bodyweightLb?: number;
   windowStart: string;
   windowEnd: string;
   /** Testing only: pretend it's this local date/time. */
