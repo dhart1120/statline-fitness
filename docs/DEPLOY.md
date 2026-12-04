@@ -9,8 +9,8 @@ stays in the browser.
 `npm run dev` always runs in local mode, even with an `apiKey`: no sign-in, no Firestore, data in
 the browser's localStorage for `localhost:5173`. Real account data is never read or written.
 
-- **Realistic data:** in the live app, Settings → Data → Export JSON; on the dev server, Settings →
-  Data → Import that file.
+- **Starting over:** Settings → Data → Reset all data clears the dev copy. There's no import yet,
+  so dev data starts from the sample plan.
 - **Working on sign-in or sync:** add `VITE_USE_CLOUD=true` to `.env.development.local` and
   restart the dev server. This signs in to the **production** project, so anything you do there
   changes real data.

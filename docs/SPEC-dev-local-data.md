@@ -34,9 +34,8 @@ User: the developer (also the app's only real user), working on localhost.
 4. **It's obvious which mode you're in.** On the dev server in local mode, Settings → Data reads
    "Local dev data — stored in this browser only. Your account isn't touched." (instead of the
    plain "local mode" text).
-5. **Realistic data via existing tools.** To develop against real-looking history, export JSON in
-   production (Settings → Data → Export) and import it on the dev server. Nothing new to build;
-   documented in DEPLOY.md.
+5. **Dev data starts from the sample plan.** (Originally this said to export JSON in production
+   and import it on the dev server, but the app has Export and no Import. See Deferred.)
 
 The decision lives in one small pure function, e.g.
 
@@ -83,7 +82,8 @@ with `firebase.ts` exporting `cloudEnabled` from it so call sites (`main.tsx`, `
   `firebase.json` emulator config, and seed data.
 - **Separate dev Firebase project** (`statline-fitness-dev`) — cleaner isolation for the opt-in
   case; needs console setup and a second config.
-- **"Reset local data" button** — Export/Import and clearing site data cover it for now.
+- **Import JSON** in Settings → Data, to load an export of real history into the dev server.
+  The app has no import yet. (A "Reset all data" button already exists.)
 - **`vite preview`** serves a production build on localhost and so stays in cloud mode; not
   changed here.
 
