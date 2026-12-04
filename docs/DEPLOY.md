@@ -19,12 +19,46 @@ stays in the browser.
 
 ## Deploy
 
+Every push to `main` deploys automatically once the tests and build pass
+(`.github/workflows/ci.yml`, job `deploy`). To redeploy without a new commit: GitHub →
+**Actions** → **CI** → **Run workflow** on `main`. Pull requests only run the checks.
+
+Deploys go out as Hosting plus the Firestore rules. The app is live at
+`https://<project-id>.web.app`.
+
+From your machine (same targets, skips CI):
+
 ```powershell
 npm run deploy
 ```
 
-This builds the app and deploys Hosting plus the Firestore rules. The app is then live at
-`https://<project-id>.web.app`.
+## Deploy from GitHub: one-time setup
+
+GitHub signs in to Google Cloud as a service account whose JSON key is stored as a secret.
+
+1. **Create the service account.** Google Cloud console → project `statline-fitness` →
+   **IAM & Admin → Service Accounts** → **Create service account**. Name it `github-deploy`.
+   Grant these roles:
+   - Firebase Hosting Admin
+   - Firebase Rules Admin
+   - API Keys Viewer
+   - Service Usage Consumer
+
+   If a deploy fails with a permission error, the log names the missing permission; add the
+   role that has it. (Firebase Admin covers everything, but it also gives full access to all
+   Firestore data.)
+2. **Create a key.** Open the service account → **Keys → Add key → Create new key → JSON**.
+   A `.json` file downloads.
+3. **Create the GitHub environment.** Repo → **Settings → Environments → New environment**,
+   name it `production`. Under **Deployment branches and tags**, choose **Selected branches
+   and tags** and add `main`. Only workflow runs on `main` can then read its secrets.
+4. **Add the secret.** In the `production` environment → **Add environment secret**:
+   name `FIREBASE_SERVICE_ACCOUNT`, value the entire contents of the JSON file.
+5. **Delete the downloaded JSON file** from your machine. Don't commit it.
+6. Push to `main` (or use **Run workflow**) and watch the **Actions** tab.
+
+**If the key leaks**, delete it on the service account's **Keys** tab (deploys stop at once),
+then create a new one and replace the secret.
 
 ## Custom domain: fitness.thehartcloud.com
 

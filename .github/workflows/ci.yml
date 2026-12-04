@@ -4,10 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # "Run workflow" button in the Actions tab: redeploys main without a new commit.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but never stop a run on main partway through a deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -21,5 +24,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # Typecheck + production build (the same build `npm run deploy` ships).
+      # Typecheck + production build (the same build the deploy job ships).
       - run: npm run build
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The FIREBASE_SERVICE_ACCOUNT secret lives on this environment, limited to main (docs/DEPLOY.md).
+    environment:
+      name: production
+      url: https://statline-fitness.web.app
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Sets GOOGLE_APPLICATION_CREDENTIALS, which firebase-tools uses instead of `firebase login`.
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      # Same targets as `npm run deploy`; the project comes from .firebaserc.
+      - run: npx firebase deploy --only hosting,firestore --non-interactive

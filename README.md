@@ -25,6 +25,7 @@ It only shows with `VITE_TESTING_TOOLS=true` (copy `.env.example` to `.env.devel
 
 ## Deploy
 
-Firebase Hosting, Auth and Firestore: see [docs/DEPLOY.md](docs/DEPLOY.md). Then `npm run deploy`.
+Pushing to `main` deploys to Firebase once the checks pass. Setup and manual deploys: see
+[docs/DEPLOY.md](docs/DEPLOY.md).
 
 On iPhone: open the site in Safari → Share → Add to Home Screen.

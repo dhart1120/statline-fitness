@@ -20,11 +20,12 @@ Firebase 13 (Auth with Google, Firestore with offline cache, Hosting). Plain CSS
 - Tests: `npm test`
 - Typecheck: `npm run typecheck`
 - Build: `npm run build` (typecheck + production build to `dist/`)
-- Deploy: `npm run deploy` (Hosting + Firestore rules; only when the user asks)
+- Deploy: pushing to `main` deploys automatically once CI passes (Hosting + Firestore rules).
+  `npm run deploy` deploys the same targets from a local machine; only run it when the user asks.
 
 Before calling a change done: `npm run typecheck` and `npm test` both pass. CI
 (`.github/workflows/ci.yml`) runs `npm ci`, `npm test` and `npm run build` on pushes to `main`
-and on pull requests.
+and on pull requests, then deploys from `main`. So a push to `main` is a production release.
 
 ## Layout
 
@@ -83,7 +84,7 @@ user-facing text.
 
 ## Boundaries
 
-- Ask before: changing the stored data shape, `firestore.rules`, `firebase.json`, scoring
+- Ask before: pushing to `main` (it deploys), changing the stored data shape, `firestore.rules`, `firebase.json`, `.github/workflows/`, scoring
   constants or scoring rules, adding a dependency, or deploying.
 - When scoring behavior changes, update SPEC.md §5 in the same commit.
 - Never commit `.env*.local` files.
