@@ -110,7 +110,7 @@ export function ScheduleEditor({ block, today, from }: { block: Block; today: st
                   aria-label={`${label(i)}${weekly && len > 7 ? ` week ${Math.floor(i / 7) + 1}` : ''} lift`}
                   onChange={(e) => setDay(i, 'strength', e.target.value)}
                 >
-                  <option value="">No lift</option>
+                  <option value="">-</option>
                   {templates.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
@@ -122,7 +122,7 @@ export function ScheduleEditor({ block, today, from }: { block: Block; today: st
                   aria-label={`${label(i)}${weekly && len > 7 ? ` week ${Math.floor(i / 7) + 1}` : ''} cardio`}
                   onChange={(e) => setDay(i, 'stamina', e.target.value)}
                 >
-                  <option value="">No cardio</option>
+                  <option value="">-</option>
                   {cardio.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
