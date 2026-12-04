@@ -56,6 +56,9 @@ and on pull requests, then deploys from `main`. So a push to `main` is a product
 - Comments explain *why* and are short; JSDoc on exported functions and non-obvious fields.
 - Commit messages: short imperative subject, no prefix (e.g. "Allow deleting any plan except
   the active one"). One logical change per commit.
+- Working files under `tasks/` (`plan.md`, `todo.md`) never reach `main`. They may be committed
+  on a WIP feature branch, but prune them before merging. Delta specs (`docs/SPEC-*.md`) are
+  kept and do get committed.
 
 ## Naming: plan vs block
 
