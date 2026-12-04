@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AppCtx } from '../../App';
 import { newId, store } from '../../data/store';
+import { workoutInUse } from '../../engine/schedule';
 import type { Exercise, MovementPattern, PlannedExercise, Template } from '../../engine/types';
 import { NumStepper, PageHead, Toggle } from './fields';
 
@@ -119,8 +120,7 @@ export function TemplateEditor({
   };
 
   // Is this template referenced by any schedule (past or future)? Then it can't be deleted.
-  const inUse =
-    block.rotation.includes(templateId) || (block.scheduleChanges ?? []).some((c) => c.rotation.includes(templateId));
+  const inUse = workoutInUse(block, 'strength', templateId);
 
   return (
     <>
@@ -309,8 +309,8 @@ export function TemplateEditor({
       <div className="card">
         {inUse ? (
           <p className="note" style={{ margin: 0 }}>
-            This workout is part of the block’s rotation, so it can’t be deleted. Remove it from the rotation before the
-            block starts to delete it.
+            This workout is in the plan’s schedule, including days already past, so it can’t be deleted. Before the plan
+            starts, remove it from every day to delete it.
           </p>
         ) : (
           <button

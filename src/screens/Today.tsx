@@ -54,8 +54,8 @@ export function TodayScreen({
   }
   const streak = currentStreak([...allDays.values()], clock.today);
 
-  const nextFor = (stat: Stat) => state.days.find((d) => d.day.date > clock.today && d.day.kind === stat)?.day;
-  const nextAny = state.days.find((d) => d.day.date > clock.today && d.day.kind !== 'rest')?.day;
+  const nextFor = (stat: Stat) => state.days.find((d) => d.day.date > clock.today && d.day.stats.includes(stat))?.day;
+  const nextAny = state.days.find((d) => d.day.date > clock.today && d.day.stats.length > 0)?.day;
 
   const headline = beforeStart
     ? `Starts ${fmtDate(block.startDate)}`
@@ -79,8 +79,8 @@ export function TodayScreen({
         <div className="streak">
           {Icon.flame(22)}
           <div>
-            {streak.count} workouts in a row
-            <small>Every planned workout since {fmtDate(streak.since)}. Keep it going!</small>
+            {streak.count} days in a row
+            <small>Every planned workout done since {fmtDate(streak.since)}. Keep it going!</small>
           </div>
         </div>
       )}
@@ -93,13 +93,13 @@ export function TodayScreen({
           today={todayResult}
           win={win}
           next={nextFor(stat)}
-          last={[...state.days].reverse().find((d) => d.day.date < clock.today && d.day.kind === stat)}
+          last={[...state.days].reverse().find((d) => d.day.date < clock.today && d.day.stats.includes(stat))}
           active={!beforeStart && !afterEnd}
           onLog={(sessionId) => onLog(stat, sessionId)}
         />
       ))}
 
-      {(today?.kind === 'rest' || beforeStart || afterEnd) && (
+      {(today?.stats.length === 0 || beforeStart || afterEnd) && (
         <>
           <div className="section-label">Today’s plan</div>
           <div className="card rest-card">
@@ -129,37 +129,42 @@ export function TodayScreen({
         </>
       )}
 
-      {today && today.kind !== 'rest' && !beforeStart && (
+      {today && today.stats.length > 0 && !beforeStart && (
         <>
           <div className="section-label">
             Today’s plan
-            {today.kind === 'strength' &&
+            {today.stats.includes('strength') &&
               effortForWeek(block, today.week) !== undefined &&
               ` · leave ${effortForWeek(block, today.week)} reps in the tank`}
           </div>
-          <div className="card">
-            {today.kind === 'strength' && today.template && (
-              <StrengthPlan ctx={{ data, block, exercises, state, clock }} />
-            )}
-            {today.kind === 'stamina' && today.stamina && (
-              <>
-                <div className="plan-item">
-                  <span>{today.stamina.activities.join(' / ')}</span>
-                  <span className="rx">
-                    {today.stamina.targetMin}
-                    {today.stamina.maxMin ? `–${today.stamina.maxMin}` : ''} min
-                  </span>
-                </div>
-                {today.stamina.checklist.map((c) => (
-                  <div className="plan-item" key={c}>
-                    <span>{c}</span>
-                    <span className="rx">required</span>
+          {today.stats.map((stat) => (
+            <div className="card" key={stat}>
+              {stat === 'strength' && today.template && <StrengthPlan ctx={{ data, block, exercises, state, clock }} />}
+              {stat === 'stamina' && today.stamina && (
+                <>
+                  {today.stats.length > 1 && (
+                    <div className="note" style={{ marginBottom: 6 }}>
+                      Cardio
+                    </div>
+                  )}
+                  <div className="plan-item">
+                    <span>{today.stamina.activities.join(' / ')}</span>
+                    <span className="rx">
+                      {today.stamina.targetMin}
+                      {today.stamina.maxMin ? `–${today.stamina.maxMin}` : ''} min
+                    </span>
                   </div>
-                ))}
-                {today.stamina.note && <p className="note">{today.stamina.note}</p>}
-              </>
-            )}
-          </div>
+                  {today.stamina.checklist.map((c) => (
+                    <div className="plan-item" key={c}>
+                      <span>{c}</span>
+                      <span className="rx">required</span>
+                    </div>
+                  ))}
+                  {today.stamina.note && <p className="note">{today.stamina.note}</p>}
+                </>
+              )}
+            </div>
+          ))}
         </>
       )}
     </>
@@ -235,9 +240,12 @@ function StatCard({
   onLog: (sessionId?: string) => void;
 }) {
   const color = stat === 'strength' ? 'var(--strength)' : 'var(--stamina)';
-  const isToday = active && today?.day.kind === stat;
-  const done = isToday && (today.status === 'full' || today.status === 'partial');
-  const logged = isToday ? today.best?.session : undefined;
+  // This stat's session today, when one is scheduled.
+  const mine = active ? today?.stats[stat] : undefined;
+  const isToday = mine !== undefined;
+  const done = mine?.status === 'full' || mine?.status === 'partial';
+  const logged = mine?.best?.session;
+  const lastMine = last?.stats[stat];
   const [showEdit, setShowEdit] = useState(false);
 
   let status: ReactNode;
@@ -246,10 +254,10 @@ function StatCard({
       <>
         <button className="status status-btn" onClick={() => setShowEdit((v) => !v)} aria-expanded={showEdit}>
           <div>
-            {today.status === 'full' ? 'Workout complete.' : 'Partial credit — window saved.'}
-            <small>Rest and recover. +{Math.round(today.xp)} XP</small>
+            {mine.status === 'full' ? 'Workout complete.' : 'Partial credit — window saved.'}
+            <small>Rest and recover. +{Math.round(mine.xp)} XP</small>
           </div>
-          <span className={`done-badge ${today.status}`} aria-hidden="true">
+          <span className={`done-badge ${mine.status}`} aria-hidden="true">
             {Icon.check(16)}
           </span>
         </button>
@@ -260,12 +268,12 @@ function StatCard({
         )}
       </>
     );
-  } else if (isToday && today.status === 'missed') {
+  } else if (mine?.status === 'missed') {
     status = (
       <div className="status" style={{ color: 'var(--bad)' }}>
         <div>
           Window missed.
-          <small>{Math.round(today.xp)} XP</small>
+          <small>{Math.round(mine.xp)} XP</small>
         </div>
       </div>
     );
@@ -288,9 +296,9 @@ function StatCard({
           disabled={win.state !== 'open' && !logged}
         >
           {logged
-            ? `Continue ${stat === 'strength' ? (today.day.template?.name ?? 'workout') : 'cardio'}`
+            ? `Continue ${stat === 'strength' ? (today?.day.template?.name ?? 'workout') : 'cardio'}`
             : stat === 'strength'
-              ? `Start ${today.day.template?.name ?? 'workout'}`
+              ? `Start ${today?.day.template?.name ?? 'workout'}`
               : 'Log cardio'}
         </button>
       </>
@@ -298,14 +306,14 @@ function StatCard({
   } else {
     status = (
       <>
-        {last && (last.status === 'missed' || last.status === 'partial') && (
-          <div className={`status recent ${last.status}`}>
+        {last && lastMine && (lastMine.status === 'missed' || lastMine.status === 'partial') && (
+          <div className={`status recent ${lastMine.status}`}>
             <div>
-              {last.status === 'missed' ? 'Missed' : 'Partial credit'} · {fmtDate(last.day.date)}
+              {lastMine.status === 'missed' ? 'Missed' : 'Partial credit'} · {fmtDate(last.day.date)}
               <small>
-                {last.status === 'missed'
-                  ? `Window closed with no workout. ${Math.round(last.xp) === 0 ? 'No XP left to lose.' : `${Math.round(last.xp)} XP`}`
-                  : `Under 90% of the plan. +${Math.round(last.xp)} XP`}
+                {lastMine.status === 'missed'
+                  ? `Window closed with no workout. ${Math.round(lastMine.xp) === 0 ? 'No XP left to lose.' : `${Math.round(lastMine.xp)} XP`}`
+                  : `Under 90% of the plan. +${Math.round(lastMine.xp)} XP`}
               </small>
             </div>
           </div>
@@ -313,7 +321,7 @@ function StatCard({
         <div className="status">
           <div>
             {next ? `Next: ${fmtDate(next.date)}` : 'No more sessions this block.'}
-            <small>{next?.template ? next.template.name : next ? 'Cardio' : ''}</small>
+            <small>{next ? (stat === 'strength' ? (next.template?.name ?? 'Workout') : 'Cardio') : ''}</small>
           </div>
           {Icon.clock()}
         </div>

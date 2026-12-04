@@ -41,15 +41,16 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 
 | Term | Meaning |
 |---|---|
-| **Plan** | A fixed length (weeks), weekly schedule, workouts (templates), and progression rules. Ranks reset per plan. Called a "block" in code. |
+| **Plan** | A fixed length (weeks), a repeating cycle of days, workouts (templates), and progression rules. Ranks reset per plan. Called a "block" in code. |
 | **Template** | A named workout (Day A, Day B) — an ordered list of planned exercises. |
-| **Slot** | A scheduled weekday with a kind: `strength`, `stamina`, or `rest`. |
-| **Rotation** | The order templates cycle through strength slots (e.g. `[A, B]` → A/B/A, B/A/B). |
+| **Cycle** | The plan's schedule: a list of days (1 week, 2 weeks, or 2–28 days) that repeats for the plan's length. |
+| **Cycle day** | One day of the cycle: a workout per stat (e.g. Day A + Cardio 20 min), or nothing (rest). |
+| **Cardio workout** | Named cardio targets (minutes, cap, activities, checklist) that cycle days refer to. |
 | **Window** | The time range on a scheduled day in which a session must be logged. |
 | **Session** | One logged workout inside a window. |
 | **Entry** | One exercise within a session (with its sets). |
 | **Expected XP** | XP for full credit on every scheduled session of a stat, excluding bonuses. Fixed at **1000 per stat per plan**. |
-| **Base XP** | That week's share of expected XP (1000 ÷ weeks) ÷ that week's scheduled sessions for the stat. |
+| **Base XP** | That week's share of expected XP (1000 ÷ weeks) ÷ that week's scheduled sessions for the stat (§5.9). |
 
 ---
 
@@ -58,18 +59,26 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 A plan defines:
 
 - `name`, `startDate`, `weeks`
-- `slots`: weekday → `strength` | `stamina` | `rest`
-- `rotation`: list of template ids for strength slots
-- `templates`: exercises with sets, rep range (or time range), progression rule
-- `staminaDays`: per weekday, target minutes, optional max minutes, checklist items
+- `cycle`: the repeating list of days, each mapping a stat to a workout id (`{ strength: 'A', stamina:
+  'cardio-tue' }`); an empty day is a rest day
+- `templates`: strength workouts — exercises with sets, rep range (or time range), progression rule
+- `cardioWorkouts`: named cardio targets — minutes, optional max minutes, activities, checklist
 - `weeklyEffort`: target reps-in-reserve (RIR) by week (informational in v1)
 - `unlocks`: milestone rules (see §9)
 
-**Template assignment.** The *k*-th strength slot of the plan (0-indexed across all
-weeks) uses `rotation[k % rotation.length]`. With Mon/Wed/Fri slots and rotation
-`[A, B]` this naturally yields A/B/A, then B/A/B.
+**Cycle days.** A date's cycle day is `daysBetween(anchor, date) mod cycleLength`. Whole-week cycles
+(7, 14, …) anchor to the Monday on or before the start date, so their days mean weekdays whichever
+day the plan starts; other lengths anchor to the start date. The cycle is fixed to the calendar: a
+missed day doesn't shift it, and a mid-plan edit keeps the same anchor instead of restarting.
+Alternating A/B on Mon/Wed/Fri is a 14-day cycle (A/B/A, then B/A/B). At most one workout per stat
+per day.
 
-**Windows.** Each non-rest day has a window, default **04:00–23:59 local time**,
+**Older plans** were stored as weekday `slots` (`strength` | `stamina` | `rest`), a lift
+`rotation` (the *k*-th lift day used `rotation[k % rotation.length]`, counting across schedule
+changes) and `staminaDays` per weekday. `migrate()` converts them to cycles that schedule exactly
+the same days (`engine/legacy.ts`).
+
+**Windows.** Each day with a workout has a window, default **04:00–23:59 local time**,
 configurable per user (and optionally per weekday). Rest days have no window and
 no penalty.
 
@@ -202,6 +211,22 @@ progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
 | `MISS_PENALTY_FRACTION` | 1.0 (× base) |
 | `DEFAULT_WINDOW` | 04:00–23:59 local |
 
+### 5.9 Days, sessions and weekly budgets
+
+- **A day can schedule one session per stat** (e.g. a lift and a cardio session). Each is scored on
+  its own, exactly as above: its own window credit, tier, bonus and miss.
+- **Base XP counts sessions.** Each week gets `EXPECTED_XP / weeks` per stat, split across that
+  week's scheduled sessions of the stat. Session values can differ between weeks (e.g. a week with
+  5 lifts vs one with 6); perfect attendance still totals 1000.
+- **Why weekly, not one budget for the whole plan:** with `1000 / total sessions`, a schedule edit
+  to a future week would change what already-logged sessions earned, so past XP and ranks would
+  move. A weekly budget confines an edit's effect to the week it lands in (principle 6).
+- **Day status** is `rest` when nothing is scheduled, otherwise the worst of the day's sessions:
+  missed → open/upcoming → partial → full.
+- **Streak** counts planned days on which every session got credit (Full or Partial). A day with any
+  miss breaks it; today, while its window is open, neither counts nor breaks it; rest days are
+  skipped.
+
 ---
 
 ## 6. Changes & swaps
@@ -214,7 +239,7 @@ progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
 | **Skip an exercise** | Scores 0 in the session average. |
 | **Off-plan workout** in a scheduled window | Counts as the session: Full tier with base XP only (`B = 0`) if completed, so the window is saved but staying on plan pays more. |
 | **Workout on a rest day** | Logged for history, 0 XP, no penalty. |
-| **Multiple sessions in one window** | Only the best-scoring one counts. |
+| **Multiple sessions of one stat in one window** | Only the best-scoring one counts. |
 | **End plan early** | Ranks are recorded as-is in history; next plan starts at 1/4. |
 | **Edit a past session** | Allowed; XP/ranks are recomputed from the ledger. |
 
@@ -265,12 +290,12 @@ users/{uid}
 
 Plan
   id, name, status ('planned'|'active'|'completed'|'ended_early'), startDate, weeks, endedOn?,
-  slots: { mon: 'strength', tue: 'stamina', ..., sun: 'rest' },
-  rotation: ['A', 'B'],
+  cycle: [{ strength: 'A' }, { stamina: 'cardio-tue' }, ..., {}],   // repeating days
   templates: { A: { name, exercises: [PlannedExercise] }, B: {...} },
-  staminaDays: { tue: { targetMin, maxMin?, activities[], checklist[] }, ... },
+  cardioWorkouts: { 'cardio-tue': { id, name, targetMin, maxMin?, activities[], note?, checklist[] } },
   weeklyEffort: [3,3,3,2,2,2],
-  notes?, scheduleChanges?          // schedule edits that apply from a date on
+  notes?, scheduleChanges?          // [{ from, cycle }]: schedule edits that apply from a date on
+  slots?, rotation?, staminaDays?   // legacy weekday schedule; kept on old documents, read by migrate()
 
 users/{uid}/sessions/{sessionId}
   blockId, windowDate ('2026-12-07'), loggedAt, stat ('strength'|'stamina'),
@@ -291,14 +316,18 @@ forgotten one reflows everything after it.
 
 The **Plan** tab edits the active plan:
 
-- **Weekly schedule** — tap a weekday to cycle Lift → Cardio → Rest. Before the plan starts
-  this replaces the base schedule; once running it is stored as a `ScheduleChange` effective
+- **Schedule** — "Repeats every" 1 week, 2 weeks, or Custom (2–28 days), then one row per cycle day
+  with a Lift and a Cardio picker (both None = rest). Whole-week cycles label rows by weekday (and
+  week), others "Day n"; today's row is marked. Lengthening adds rest days; shortening asks first
+  when it drops days with workouts. 2-week cycles offer "Copy week 1 → week 2". Before the plan
+  starts an edit replaces the base cycle; once running it is stored as a `ScheduleChange` effective
   **tomorrow**, so today and past days keep their meaning.
-- **Lift rotation** — ordered list of workouts that strength days cycle through.
 - **Workouts (templates)** — rename; add, remove, reorder exercises; sets, rep/seconds range,
   ramp-up prompt, superset-with-next, and alternatives (same movement pattern).
-  Workouts in any rotation can't be deleted.
-- **Cardio days** — target minutes, optional bonus cap, note, activities, required checklist.
+- **Cardio workouts** — named; target minutes, optional bonus cap, note, activities, required
+  checklist.
+- Workouts and cardio workouts used anywhere in the schedule (including past schedule changes)
+  can't be deleted.
 - **Length & effort** — length in weeks and target reps in reserve per week.
 - **Exercise library** — add/edit exercises (logging type, equipment, movement pattern,
   per-hand, heaviest available, hold step). Exercises used in a workout or a logged session
@@ -316,7 +345,7 @@ that same plan week, and changing plan length rescales every week's budget.
 ## 10b. Plan management
 
 - **One active plan, plus a list.** The Plan tab shows the current plan and every other plan: plans not yet started first, then past plans, newest first.
-- **New plans** come from a preset (True Beginner, Starter Plan, Push/Pull/Legs, defined in `src/data/presets.ts`), a copy of the current plan, or a blank plan. A copy bakes in the schedule in effect at the original's end, so dated schedule changes don't carry across.
+- **New plans** come from a preset (True Beginner, Starter Plan, Push/Pull/Legs, defined in `src/data/presets.ts` as cycles), a copy of the current plan, or a blank plan. A copy bakes in the cycle in effect at the original's end, so dated schedule changes don't carry across. Presets are whole-week cycles anchored to Monday, so a plan started mid-week begins with that weekday's workout (e.g. Push/Pull/Legs started on a Wednesday opens with Legs).
 - **Lifecycle:** `planned` → (Start, user picks the first day, earliest today) → upcoming → running → completed. A plan never starts on its own. Starting a plan while another is running ends the running one early.
 - **End early** sets `endedOn` to today if there's a session today, otherwise yesterday. Days after `endedOn` drop out, but weekly XP budgets still come from the full planned schedule, so ending early never inflates past XP. Ranks earned so far are kept.
 - **Delete** is allowed only for plans that haven't started. A plan whose start date hasn't come yet and has no sessions can change its start date.

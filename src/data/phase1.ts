@@ -192,16 +192,23 @@ export function phase1Block(startDate: string): Block {
     status: 'active',
     startDate,
     weeks: 6,
-    slots: {
-      mon: 'strength',
-      tue: 'stamina',
-      wed: 'strength',
-      thu: 'stamina',
-      fri: 'strength',
-      sat: 'stamina',
-      sun: 'rest',
-    },
-    rotation: ['A', 'B'],
+    // Mon/Wed/Fri lifts alternate A/B/A, then B/A/B: a two-week cycle, Monday first.
+    cycle: [
+      { strength: 'A' },
+      { stamina: 'cardio-tue' },
+      { strength: 'B' },
+      { stamina: 'cardio-thu' },
+      { strength: 'A' },
+      { stamina: 'cardio-sat' },
+      {},
+      { strength: 'B' },
+      { stamina: 'cardio-tue' },
+      { strength: 'A' },
+      { stamina: 'cardio-thu' },
+      { strength: 'B' },
+      { stamina: 'cardio-sat' },
+      {},
+    ],
     weeklyEffort: [3, 3, 3, 2, 2, 2],
     templates: {
       A: {
@@ -230,21 +237,27 @@ export function phase1Block(startDate: string): Block {
         ],
       },
     },
-    staminaDays: {
-      tue: {
+    cardioWorkouts: {
+      'cardio-tue': {
+        id: 'cardio-tue',
+        name: 'Cardio 30–40 min',
         targetMin: 30,
         maxMin: 40,
         activities: ['Bike', 'Incline treadmill'],
         note: 'Zone 2 — able to talk in full sentences.',
         checklist: ['10 min mobility'],
       },
-      thu: {
+      'cardio-thu': {
+        id: 'cardio-thu',
+        name: 'Cardio 20 min',
         targetMin: 20,
         activities: ['Bike', 'Elliptical'],
         note: 'Easy. Stop well short of fatigue.',
         checklist: ['TRX rows — 2 easy sets', 'Push-ups — 2 easy sets', 'Planks — 2 easy sets'],
       },
-      sat: {
+      'cardio-sat': {
+        id: 'cardio-sat',
+        name: 'Cardio 30 min',
         targetMin: 30,
         activities: ['Rower', 'Walk'],
         checklist: ['Hip mobility', 'Shoulder mobility'],

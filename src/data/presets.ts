@@ -31,16 +31,15 @@ const trueBeginner = (id: string, startDate: string): Block => ({
   status: 'planned',
   startDate,
   weeks: 4,
-  slots: {
-    mon: 'strength',
-    tue: 'stamina',
-    wed: 'strength',
-    thu: 'stamina',
-    fri: 'strength',
-    sat: 'stamina',
-    sun: 'rest',
-  },
-  rotation: ['A'],
+  cycle: [
+    { strength: 'A' },
+    { stamina: 'easy-chat' },
+    { strength: 'A' },
+    { stamina: 'easy' },
+    { strength: 'A' },
+    { stamina: 'easy-bonus' },
+    {},
+  ],
   weeklyEffort: [4, 4, 3, 3],
   templates: {
     A: tpl('A', 'Full Body', [
@@ -52,15 +51,30 @@ const trueBeginner = (id: string, startDate: string): Block => ({
       ['plank', 2, 20, 30],
     ]),
   },
-  staminaDays: {
-    tue: {
+  cardioWorkouts: {
+    'easy-chat': {
+      id: 'easy-chat',
+      name: 'Easy cardio, chat pace',
       targetMin: 20,
       activities: ['Walk', 'Bike'],
       note: 'Easy pace — you should be able to chat.',
       checklist: ['5 min stretching'],
     },
-    thu: { targetMin: 20, activities: ['Walk', 'Bike'], checklist: ['5 min stretching'] },
-    sat: { targetMin: 20, maxMin: 30, activities: ['Walk', 'Bike', 'Elliptical'], checklist: [] },
+    easy: {
+      id: 'easy',
+      name: 'Easy cardio',
+      targetMin: 20,
+      activities: ['Walk', 'Bike'],
+      checklist: ['5 min stretching'],
+    },
+    'easy-bonus': {
+      id: 'easy-bonus',
+      name: 'Cardio 20–30 min',
+      targetMin: 20,
+      maxMin: 30,
+      activities: ['Walk', 'Bike', 'Elliptical'],
+      checklist: [],
+    },
   },
   notes: [
     'Machines first: they guide the movement while you learn it.',
@@ -82,16 +96,30 @@ const pushPullLegs = (id: string, startDate: string): Block => ({
   status: 'planned',
   startDate,
   weeks: 6,
-  slots: {
-    mon: 'strength',
-    tue: 'strength',
-    wed: 'strength',
-    thu: 'stamina',
-    fri: 'strength',
-    sat: 'strength',
-    sun: 'stamina',
-  },
-  rotation: ['P', 'L', 'G'],
+  // Five lift days rotating Push/Pull/Legs line up with the week again after three weeks.
+  cycle: [
+    { strength: 'P' },
+    { strength: 'L' },
+    { strength: 'G' },
+    { stamina: 'zone2' },
+    { strength: 'P' },
+    { strength: 'L' },
+    { stamina: 'recovery' },
+    { strength: 'G' },
+    { strength: 'P' },
+    { strength: 'L' },
+    { stamina: 'zone2' },
+    { strength: 'G' },
+    { strength: 'P' },
+    { stamina: 'recovery' },
+    { strength: 'L' },
+    { strength: 'G' },
+    { strength: 'P' },
+    { stamina: 'zone2' },
+    { strength: 'L' },
+    { strength: 'G' },
+    { stamina: 'recovery' },
+  ],
   weeklyEffort: [3, 2, 2, 2, 1, 1],
   templates: {
     P: tpl('P', 'Push', [
@@ -117,15 +145,19 @@ const pushPullLegs = (id: string, startDate: string): Block => ({
       ['plank', 2, 30, 45],
     ]),
   },
-  staminaDays: {
-    thu: {
+  cardioWorkouts: {
+    zone2: {
+      id: 'zone2',
+      name: 'Zone 2, 30–40 min',
       targetMin: 30,
       maxMin: 40,
       activities: ['Bike', 'Incline treadmill', 'Rower'],
       note: 'Zone 2.',
       checklist: ['10 min mobility'],
     },
-    sun: {
+    recovery: {
+      id: 'recovery',
+      name: 'Recovery 30 min',
       targetMin: 30,
       activities: ['Walk', 'Bike'],
       note: 'Easy recovery cardio.',
@@ -167,10 +199,9 @@ export function blankBlock(id: string, startDate: string): Block {
     status: 'planned',
     startDate,
     weeks: 6,
-    slots: { mon: 'strength', tue: 'rest', wed: 'strength', thu: 'rest', fri: 'strength', sat: 'rest', sun: 'rest' },
-    rotation: ['A'],
+    cycle: [{ strength: 'A' }, {}, { strength: 'A' }, {}, { strength: 'A' }, {}, {}],
     weeklyEffort: [3, 3, 3, 2, 2, 2],
     templates: { A: { id: 'A', name: 'Day A', exercises: [] } },
-    staminaDays: {},
+    cardioWorkouts: {},
   };
 }

@@ -1,6 +1,6 @@
 import { EXPECTED_XP } from './constants';
 import { addDays, daysBetween, weekdayOf } from './dates';
-import type { Block, SlotKind, StaminaDay, Stat, Template, Weekday } from './types';
+import type { Block, CycleDay, StaminaDay, Stat, Template, Weekday } from './types';
 
 export interface BlockDay {
   date: string;
@@ -9,50 +9,76 @@ export interface BlockDay {
   /** 0-based week within the block. */
   week: number;
   weekday: Weekday;
-  kind: SlotKind;
+  /** Stats with a session scheduled this day, in display order (empty on a rest day). */
+  stats: Stat[];
+  /** The strength workout, when strength is scheduled. */
   template?: Template;
+  /** The cardio targets, when stamina is scheduled. */
   stamina?: StaminaDay;
 }
 
-/** Every calendar day of the block, with its slot kind and assigned template. */
+/** Every stat, in display order. */
+export const STATS: Stat[] = ['strength', 'stamina'];
+
+/** Every calendar day of the block, with the stats scheduled on it and their workouts. */
 export function blockDays(block: Block): BlockDay[] {
   const days: BlockDay[] = [];
-  let strengthCount = 0;
   for (let i = 0; i < totalDays(block); i++) {
     const date = addDays(block.startDate, i);
-    const weekday = weekdayOf(date);
-    const { slots, rotation } = scheduleOn(block, date);
-    const kind = slots[weekday];
-    const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday, kind };
-    if (kind === 'strength' && rotation.length > 0) {
-      const templateId = rotation[strengthCount % rotation.length]!;
-      day.template = block.templates[templateId];
-      strengthCount++;
-    } else if (kind === 'stamina') {
-      day.stamina = block.staminaDays[weekday];
-    }
+    const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday: weekdayOf(date), stats: [] };
+    const cycle = scheduleOn(block, date).cycle;
+    const entry = cycle?.[cycleIndex(block, cycle.length, date)] ?? {};
+    day.stats = STATS.filter((s) => entry[s] !== undefined);
+    if (entry.strength !== undefined) day.template = block.templates[entry.strength];
+    if (entry.stamina !== undefined) day.stamina = block.cardioWorkouts?.[entry.stamina];
     days.push(day);
   }
   return days;
 }
 
-/** The slots and rotation in effect on a date (latest schedule change on or before it). */
-export function scheduleOn(block: Block, date: string): { slots: Block['slots']; rotation: string[] } {
-  let current = { slots: block.slots, rotation: block.rotation };
-  for (const change of block.scheduleChanges ?? []) {
-    if (change.from <= date) current = { slots: change.slots, rotation: change.rotation };
-  }
-  return current;
+/**
+ * Which day of an `length`-day cycle a date falls on. Whole-week cycles count from the Monday on or
+ * before the start date, so their days mean weekdays whatever day the plan starts; other lengths
+ * count from the start date. Every schedule change shares the anchor, so edits never restart it.
+ */
+export function cycleIndex(block: Block, length: number, date: string): number {
+  const anchor = length % 7 === 0 ? mondayOnOrBefore(block.startDate) : block.startDate;
+  const n = daysBetween(anchor, date) % length;
+  return n < 0 ? n + length : n;
+}
+
+function mondayOnOrBefore(date: string): string {
+  return addDays(date, -((MON_FIRST.indexOf(weekdayOf(date)) + 7) % 7));
+}
+const MON_FIRST: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** The cycle in effect on a date: the latest schedule change on or before it, else the base cycle. */
+export function scheduleOn(block: Block, date: string): { cycle?: CycleDay[] } {
+  let cycle = block.cycle;
+  for (const change of block.scheduleChanges ?? []) if (change.from <= date && change.cycle) cycle = change.cycle;
+  return { cycle };
 }
 
 /**
- * Record a schedule edit. Before the block starts it replaces the base schedule; once running it
- * takes effect from `from` (normally tomorrow) so past days keep their original meaning.
+ * Record a schedule edit. Before the block starts it replaces the base cycle; once running it takes
+ * effect from `from` (normally tomorrow) so past days keep their original meaning.
  */
-export function withScheduleChange(block: Block, slots: Block['slots'], rotation: string[], from: string): Block {
-  if (from <= block.startDate) return { ...block, slots, rotation, scheduleChanges: [] };
+export function withCycleChange(block: Block, cycle: CycleDay[], from: string): Block {
+  if (from <= block.startDate) return { ...block, cycle, scheduleChanges: [] };
   const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);
-  return { ...block, scheduleChanges: [...kept, { from, slots, rotation }] };
+  return { ...block, scheduleChanges: [...kept, { from, cycle }] };
+}
+
+/**
+ * Is a workout scheduled anywhere in the plan — base cycle, any schedule change, or (for a weekday
+ * plan not yet converted) a lift rotation? Such workouts can't be deleted. A converted plan keeps its
+ * old rotation, but nothing reads it, so it doesn't count.
+ */
+export function workoutInUse(block: Block, stat: Stat, id: string): boolean {
+  const cycles = [block.cycle, ...(block.scheduleChanges ?? []).map((c) => c.cycle)];
+  if (cycles.some((c) => c?.some((d) => d[stat] === id))) return true;
+  if (stat !== 'strength' || block.cycle) return false;
+  return [block.rotation, ...(block.scheduleChanges ?? []).map((c) => c.rotation)].some((r) => r?.includes(id));
 }
 
 /** Days the block runs for: its full length, or up to `endedOn` if ended early. */
@@ -75,11 +101,11 @@ export function endDate(block: Block): string {
 
 /**
  * Base XP for one full-credit session of a stat in a given week. Each week gets an equal share
- * of the block's expected XP, split across that week's sessions — so schedule edits from next
- * week on never change what past sessions were worth.
+ * of the block's expected XP, split across that week's sessions of the stat — so schedule edits
+ * from next week on never change what past sessions were worth.
  */
 export function baseXp(block: Block, stat: Stat, week = 0, days: BlockDay[] = blockDays(block)): number {
-  const count = days.filter((d) => d.week === week && d.kind === stat).length;
+  const count = days.filter((d) => d.week === week && d.stats.includes(stat)).length;
   return count === 0 ? 0 : EXPECTED_XP / block.weeks / count;
 }
 

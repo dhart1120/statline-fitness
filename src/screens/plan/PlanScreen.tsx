@@ -2,12 +2,12 @@ import { useState } from 'react';
 import type { AppCtx } from '../../App';
 import { blockPhase, newId, store } from '../../data/store';
 import { addDays } from '../../engine/dates';
-import { scheduleOn } from '../../engine/schedule';
-import type { Block, SlotKind, Weekday } from '../../engine/types';
-import { fmtDate } from '../Today';
+import { legacyToCycle } from '../../engine/legacy';
+import type { Block, Weekday } from '../../engine/types';
 import { ExerciseLibrary } from './ExerciseLibrary';
 import { NumStepper, PageHead } from './fields';
 import { BlockActions, NewPlan, PlansList, StartPlan } from './Plans';
+import { ScheduleEditor } from './ScheduleEditor';
 import { StaminaEditor } from './StaminaEditor';
 import { TemplateEditor } from './TemplateEditor';
 
@@ -17,7 +17,7 @@ export type View =
   | { kind: 'block'; blockId: string }
   | { kind: 'start'; blockId: string }
   | { kind: 'template'; blockId: string; id: string }
-  | { kind: 'stamina'; blockId: string; weekday: Weekday }
+  | { kind: 'stamina'; blockId: string; id: string }
   | { kind: 'library' };
 
 export const WEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -30,8 +30,6 @@ export const WD_SHORT: Record<Weekday, string> = {
   sat: 'Sat',
   sun: 'Sun',
 };
-const NEXT_KIND: Record<SlotKind, SlotKind> = { strength: 'stamina', stamina: 'rest', rest: 'strength' };
-const KIND_LABEL: Record<SlotKind, string> = { strength: 'Lift', stamina: 'Cardio', rest: 'Rest' };
 
 /** Date from which schedule edits apply: day 0 before the block starts, otherwise tomorrow. */
 export function scheduleEditFrom(block: Block, today: string): string {
@@ -58,7 +56,7 @@ export function PlanScreen(ctx: AppCtx) {
 
   if (view.kind === 'start') return <StartPlan {...bctx} onDone={toPlans} onBack={toBlock} />;
   if (view.kind === 'template') return <TemplateEditor {...bctx} templateId={view.id} onBack={toBlock} />;
-  if (view.kind === 'stamina') return <StaminaEditor {...bctx} weekday={view.weekday} onBack={toBlock} />;
+  if (view.kind === 'stamina') return <StaminaEditor {...bctx} id={view.id} onBack={toBlock} />;
   return <BlockEditor {...bctx} go={go} onBack={toPlans} />;
 }
 
@@ -78,20 +76,13 @@ function BlockEditor({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: V
 
 function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View) => void; onBack: () => void }) {
   const from = scheduleEditFrom(block, clock.today);
-  const running = from !== block.startDate;
-  const { slots, rotation } = scheduleOn(block, from);
   const templates = Object.values(block.templates);
-  const setSchedule = (s: Block['slots'], r: string[]) => store.setSchedule(block.id, s, r, from);
+  const cardio = Object.values(legacyToCycle(block).cardioWorkouts ?? {});
 
-  const cycle = (wd: Weekday) => {
-    const next = { ...slots, [wd]: NEXT_KIND[slots[wd]] };
-    // A day turned into cardio needs targets to log against.
-    if (next[wd] === 'stamina' && !block.staminaDays[wd]) {
-      store.updateBlock(block.id, {
-        staminaDays: { ...block.staminaDays, [wd]: { targetMin: 30, activities: ['Cardio'], checklist: [] } },
-      });
-    }
-    setSchedule(next, rotation);
+  const addCardio = () => {
+    const id = newId();
+    store.saveCardioWorkout(block.id, { id, name: 'New cardio', targetMin: 30, activities: ['Cardio'], checklist: [] });
+    go({ kind: 'stamina', blockId: block.id, id });
   };
 
   const addTemplate = () => {
@@ -109,8 +100,6 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
     store.updateBlock(block.id, { weeks: n, weeklyEffort: effort });
   };
 
-  const liftDays = WEEK.filter((d) => slots[d] === 'strength').length;
-
   return (
     <>
       <PageHead
@@ -126,26 +115,8 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
       />
       <BlockActions {...rest} block={block} clock={clock} go={go} />
 
-      <div className="section-label">Weekly schedule</div>
-      <div className="card">
-        <div className="week-grid">
-          {WEEK.map((wd) => (
-            <button
-              key={wd}
-              className={`slot k-${slots[wd]}`}
-              onClick={() => cycle(wd)}
-              aria-label={`${WD_SHORT[wd]}: ${KIND_LABEL[slots[wd]]}`}
-            >
-              <span className="wd">{WD_SHORT[wd]}</span>
-              <span className="kind">{KIND_LABEL[slots[wd]]}</span>
-            </button>
-          ))}
-        </div>
-        <p className="note" style={{ marginBottom: 0 }}>
-          Tap a day to switch Lift → Cardio → Rest.
-          {running && ` Changes start ${fmtDate(from)}; past days keep their schedule.`}
-        </p>
-      </div>
+      <div className="section-label">Schedule</div>
+      <ScheduleEditor block={block} today={clock.today} from={from} />
 
       <div className="section-label">Workouts</div>
       <div className="card">
@@ -160,67 +131,20 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
         </button>
       </div>
 
-      <div className="section-label">Lift rotation</div>
+      <div className="section-label">Cardio workouts</div>
       <div className="card">
-        <div className="chips">
-          {rotation.map((id, i) => (
-            <span className="chip on rot" key={`${id}-${i}`}>
-              {block.templates[id]?.name ?? id}
-              {rotation.length > 1 && (
-                <button
-                  className="chip-x"
-                  aria-label={`Remove ${block.templates[id]?.name ?? id} from rotation`}
-                  onClick={() =>
-                    setSchedule(
-                      slots,
-                      rotation.filter((_, j) => j !== i),
-                    )
-                  }
-                >
-                  ×
-                </button>
-              )}
+        {cardio.map((c) => (
+          <button className="nav-row" key={c.id} onClick={() => go({ kind: 'stamina', blockId: block.id, id: c.id })}>
+            <span>{c.name}</span>
+            <span className="rx">
+              {c.targetMin}
+              {c.maxMin ? `–${c.maxMin}` : ''} min · {c.checklist.length} to-do ›
             </span>
-          ))}
-        </div>
-        <div className="ex-tools">
-          <select
-            value=""
-            onChange={(e) => e.target.value && setSchedule(slots, [...rotation, e.target.value])}
-            aria-label="Add workout to rotation"
-          >
-            <option value="">+ Add to rotation</option>
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <p className="note" style={{ marginBottom: 0 }}>
-          Lift days cycle through this list in order
-          {liftDays > 0 && rotation.length > 0 ? ` (${rotationPreview(rotation, liftDays, block)})` : ''}.
-        </p>
-      </div>
-
-      <div className="section-label">Cardio days</div>
-      <div className="card">
-        {WEEK.filter((wd) => slots[wd] === 'stamina').map((wd) => {
-          const s = block.staminaDays[wd];
-          return (
-            <button
-              className="nav-row"
-              key={wd}
-              onClick={() => go({ kind: 'stamina', blockId: block.id, weekday: wd })}
-            >
-              <span>{WD_SHORT[wd]}</span>
-              <span className="rx">
-                {s ? `${s.targetMin}${s.maxMin ? `–${s.maxMin}` : ''} min · ${s.checklist.length} to-do` : 'Not set'} ›
-              </span>
-            </button>
-          );
-        })}
-        {!WEEK.some((wd) => slots[wd] === 'stamina') && <p className="note">No cardio days in the schedule.</p>}
+          </button>
+        ))}
+        <button className="btn ghost small" style={{ marginTop: 10 }} onClick={addCardio}>
+          + New cardio workout
+        </button>
       </div>
 
       <div className="section-label">Length &amp; effort</div>
@@ -256,15 +180,4 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
       </div>
     </>
   );
-}
-
-function rotationPreview(rotation: string[], liftDays: number, block: Block): string {
-  const n = Math.max(liftDays * 2, rotation.length);
-  const seq = Array.from(
-    { length: n },
-    (_, i) => block.templates[rotation[i % rotation.length]!]?.name.replace(/^Day /, '') ?? '?',
-  );
-  const weeks: string[] = [];
-  for (let i = 0; i < seq.length; i += liftDays) weeks.push(seq.slice(i, i + liftDays).join('/'));
-  return `${weeks.slice(0, 2).join(', then ')}…`;
 }

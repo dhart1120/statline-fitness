@@ -1,19 +1,38 @@
 import type { AppCtx } from '../../App';
 import { store } from '../../data/store';
-import type { StaminaDay, Weekday } from '../../engine/types';
+import { legacyToCycle } from '../../engine/legacy';
+import { workoutInUse } from '../../engine/schedule';
+import type { CardioWorkout } from '../../engine/types';
 import { NumStepper, PageHead, StringList, Toggle } from './fields';
-import { WD_SHORT } from './PlanScreen';
 
-const DEFAULT: StaminaDay = { targetMin: 30, activities: ['Cardio'], checklist: [] };
-
-export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: Weekday; onBack: () => void }) {
-  const day = block.staminaDays[weekday] ?? DEFAULT;
-  const save = (patch: Partial<StaminaDay>) =>
-    store.updateBlock(block.id, { staminaDays: { ...block.staminaDays, [weekday]: { ...day, ...patch } } });
+/** Edit one named cardio workout of a plan. */
+export function StaminaEditor({ block, id, onBack }: AppCtx & { id: string; onBack: () => void }) {
+  const view = legacyToCycle(block);
+  const day = view.cardioWorkouts?.[id];
+  if (!day) {
+    return (
+      <>
+        <PageHead title="Cardio workout" onBack={onBack} />
+        <p className="note">This cardio workout no longer exists.</p>
+      </>
+    );
+  }
+  const save = (patch: Partial<CardioWorkout>) => store.saveCardioWorkout(block.id, { ...day, ...patch });
+  const inUse = workoutInUse(view, 'stamina', id);
 
   return (
     <>
-      <PageHead title={`${WD_SHORT[weekday]} cardio`} onBack={onBack} />
+      <PageHead
+        title={
+          <input
+            className="title-input"
+            value={day.name}
+            aria-label="Cardio workout name"
+            onChange={(e) => save({ name: e.target.value })}
+          />
+        }
+        onBack={onBack}
+      />
       <p className="note">Changes apply to future sessions. Logged cardio keeps the targets it was done with.</p>
 
       <div className="card">
@@ -89,6 +108,26 @@ export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: We
           onChange={(checklist) => save({ checklist })}
           placeholder="Add item (e.g. 10 min mobility)"
         />
+      </div>
+
+      <div className="card">
+        {inUse ? (
+          <p className="note" style={{ margin: 0 }}>
+            This cardio workout is in the plan’s schedule, including days already past, so it can’t be deleted. Before
+            the plan starts, remove it from every day to delete it.
+          </p>
+        ) : (
+          <button
+            className="link danger"
+            onClick={() => {
+              if (!confirm(`Delete ${day.name}?`)) return;
+              store.deleteCardioWorkout(block.id, id);
+              onBack();
+            }}
+          >
+            Delete cardio workout
+          </button>
+        )}
       </div>
     </>
   );

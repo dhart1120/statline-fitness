@@ -47,11 +47,22 @@ export interface StaminaDay {
   checklist: string[];
 }
 
+/** One day of a plan's repeating cycle: the workout id scheduled for each stat. Empty = rest day. */
+export type CycleDay = Partial<Record<Stat, string>>;
+
+/** A named cardio workout that cycle days refer to by id. */
+export interface CardioWorkout extends StaminaDay {
+  id: string;
+  name: string;
+}
+
 /** Schedule edits made mid-block apply from `from` onward; earlier days keep the old schedule. */
 export interface ScheduleChange {
   from: string;
-  slots: Record<Weekday, SlotKind>;
-  rotation: string[];
+  /** Legacy weekday schedule (when `cycle` is absent). */
+  slots?: Record<Weekday, SlotKind>;
+  rotation?: string[];
+  cycle?: CycleDay[];
 }
 
 export interface Block {
@@ -61,14 +72,24 @@ export interface Block {
   /** ISO date 'YYYY-MM-DD' — day 0 of the block. */
   startDate: string;
   weeks: number;
-  slots: Record<Weekday, SlotKind>;
-  rotation: string[];
+  /** Legacy weekday schedule, kept on old documents; `migrate()` converts it to `cycle`. */
+  slots?: Record<Weekday, SlotKind>;
+  /** Legacy lift rotation (see `slots`). */
+  rotation?: string[];
   templates: Record<string, Template>;
-  staminaDays: Partial<Record<Weekday, StaminaDay>>;
+  /** Legacy cardio targets per weekday (see `slots`). */
+  staminaDays?: Partial<Record<Weekday, StaminaDay>>;
   /** Target reps in reserve per week (index 0 = week 1). */
   weeklyEffort: number[];
   notes?: string[];
   scheduleChanges?: ScheduleChange[];
+  /**
+   * The repeating schedule: day i of the block uses `cycle[cycleIndex]`. When present it replaces
+   * `slots` / `rotation` / `staminaDays`.
+   */
+  cycle?: CycleDay[];
+  /** Cardio workouts by id, referenced from `cycle`. */
+  cardioWorkouts?: Record<string, CardioWorkout>;
   /** Set when the block is ended early: the last day that counts. */
   endedOn?: string;
 }
