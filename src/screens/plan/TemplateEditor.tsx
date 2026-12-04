@@ -63,7 +63,9 @@ export function setSuperset(list: PlannedExercise[], i: number, on: boolean): Pl
   for (const x of out) {
     if (x.supersetGroup !== undefined) counts.set(x.supersetGroup, (counts.get(x.supersetGroup) ?? 0) + 1);
   }
-  return out.map((x) => (x.supersetGroup !== undefined && counts.get(x.supersetGroup) === 1 ? { ...x, supersetGroup: undefined } : x));
+  return out.map((x) =>
+    x.supersetGroup !== undefined && counts.get(x.supersetGroup) === 1 ? { ...x, supersetGroup: undefined } : x,
+  );
 }
 
 function defaultsFor(ex: Exercise): Pick<PlannedExercise, 'sets' | 'min' | 'max'> {
@@ -141,7 +143,9 @@ export function TemplateEditor({
         const samePattern = library.filter((e) => ex && e.pattern === ex.pattern && e.id !== ex.id);
         const nextInGroup = template.exercises[i + 1];
         const supersetWithNext = p.supersetGroup !== undefined && nextInGroup?.supersetGroup === p.supersetGroup;
-        const inSuperset = supersetWithNext || (i > 0 && p.supersetGroup !== undefined && template.exercises[i - 1]?.supersetGroup === p.supersetGroup);
+        const inSuperset =
+          supersetWithNext ||
+          (i > 0 && p.supersetGroup !== undefined && template.exercises[i - 1]?.supersetGroup === p.supersetGroup);
         const isOpen = open.has(p.id);
         const range = `${p.min}${p.max !== p.min ? `–${p.max}` : ''}${timed ? 's' : ''}`;
         return (
@@ -168,8 +172,22 @@ export function TemplateEditor({
                 >
                   ↓
                 </button>
-                <button className="btn ghost small chevron" onClick={() => toggle(p.id)} aria-label={isOpen ? 'Collapse' : 'Expand'}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }}>
+                <button
+                  className="btn ghost small chevron"
+                  onClick={() => toggle(p.id)}
+                  aria-label={isOpen ? 'Collapse' : 'Expand'}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ transform: isOpen ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }}
+                  >
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                 </button>
@@ -180,7 +198,11 @@ export function TemplateEditor({
               <>
                 <div className="form-row">
                   <label>Exercise</label>
-                  <select value={p.exerciseId} onChange={(e) => patch(p.id, { exerciseId: e.target.value, alternatives: [] })} aria-label="Exercise">
+                  <select
+                    value={p.exerciseId}
+                    onChange={(e) => patch(p.id, { exerciseId: e.target.value, alternatives: [] })}
+                    aria-label="Exercise"
+                  >
                     <ExerciseOptions exercises={library} />
                   </select>
                 </div>
@@ -237,7 +259,9 @@ export function TemplateEditor({
                             className={`chip ${on ? 'on alt' : ''}`}
                             onClick={() =>
                               patch(p.id, {
-                                alternatives: on ? p.alternatives!.filter((a) => a !== e.id) : [...(p.alternatives ?? []), e.id],
+                                alternatives: on
+                                  ? p.alternatives!.filter((a) => a !== e.id)
+                                  : [...(p.alternatives ?? []), e.id],
                               })
                             }
                           >

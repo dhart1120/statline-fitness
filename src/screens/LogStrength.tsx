@@ -50,7 +50,10 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
   const day = blockDay(block, date)!;
   // An existing session keeps the workout it was logged against.
   const templateId = existing?.templateId ?? day.template!.id;
-  const template = { ...(block.templates[templateId] ?? day.template!), exercises: existing?.planned ?? day.template!.exercises };
+  const template = {
+    ...(block.templates[templateId] ?? day.template!),
+    exercises: existing?.planned ?? day.template!.exercises,
+  };
   const today = date === clock.today;
   const useDraft = today && !existing;
   const prior = useMemo(
@@ -208,8 +211,8 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
           )}
         </div>
         <p className="note">
-          {existing ? 'Editing a logged workout. XP is recalculated when you save.' : 'Pre-filled with targets.'} Tap ✓ to log a
-          set as prescribed, or type what you did. Tap a set number to mark it as a failure or remove it.
+          {existing ? 'Editing a logged workout. XP is recalculated when you save.' : 'Pre-filled with targets.'} Tap ✓
+          to log a set as prescribed, or type what you did. Tap a set number to mark it as a failure or remove it.
         </p>
 
         {groups.map((g) => {
@@ -229,7 +232,9 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
           ));
           return g.length > 1 ? (
             <div className="superset" key={g[0]!.id}>
-              <div className="note" style={{ marginBottom: 6 }}>Superset — alternate sets</div>
+              <div className="note" style={{ marginBottom: 6 }}>
+                Superset — alternate sets
+              </div>
               {cards}
             </div>
           ) : (
@@ -241,7 +246,8 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
         <div className="inner">
           {outsideWindow && <div className="warn-box">Outside the workout window — this session won’t earn XP.</div>}
           <button className="btn block strength" onClick={finish} style={{ marginTop: 0 }}>
-            {existing || !today ? 'Save' : 'Finish'} · {Math.round(preview.score * 100)}% · {preview.tier === 'none' ? 'no credit' : `+${Math.round(preview.xp)} XP`}
+            {existing || !today ? 'Save' : 'Finish'} · {Math.round(preview.score * 100)}% ·{' '}
+            {preview.tier === 'none' ? 'no credit' : `+${Math.round(preview.xp)} XP`}
           </button>
         </div>
       </div>
@@ -316,57 +322,65 @@ function ExerciseCard({
           const done = s.value.trim() !== '';
           return (
             <div key={i}>
-            <div className={`set-row ${s.warmup ? 'warm' : ''} ${s.failed ? 'failed' : ''}`}>
-              <button
-                className="n"
-                aria-label={`Set ${label} options`}
-                aria-expanded={menu === i}
-                onClick={() => setMenu(menu === i ? null : i)}
-              >
-                {label}
-                {s.failed && <small>fail</small>}
-              </button>
-              <div className="field">
-                <input
-                  inputMode="decimal"
-                  disabled={!loaded}
-                  placeholder={loaded ? (rx.load?.toString() ?? '') : '—'}
-                  value={loaded ? s.load : ''}
-                  onChange={(e) => setField(i, { load: e.target.value })}
-                />
-                <span>{loaded ? 'lb' : ''}</span>
-              </div>
-              <div className="field">
-                <input
-                  inputMode="numeric"
-                  placeholder={target?.toString() ?? ''}
-                  value={s.value}
-                  onChange={(e) => setField(i, { value: e.target.value })}
-                />
-                <span>{timed ? 's' : 'reps'}</span>
-              </div>
-              <button
-                className={`check ${done ? 'on' : ''}`}
-                aria-label="Log set as prescribed"
-                onClick={() =>
-                  setField(i, done ? { value: '' } : { value: String(target ?? planned.min), load: s.load || (rx.load?.toString() ?? '') })
-                }
-              >
-                {Icon.check()}
-              </button>
-            </div>
-            {menu === i && (
-              <div className="set-menu">
-                {!s.warmup && (
-                  <button className={`chip ${s.failed ? 'on fail' : ''}`} onClick={() => setField(i, { failed: !s.failed })}>
-                    {s.failed ? '✓ Failure' : 'Mark as failure'}
-                  </button>
-                )}
-                <button className="chip" onClick={() => removeSet(i)}>
-                  Remove set
+              <div className={`set-row ${s.warmup ? 'warm' : ''} ${s.failed ? 'failed' : ''}`}>
+                <button
+                  className="n"
+                  aria-label={`Set ${label} options`}
+                  aria-expanded={menu === i}
+                  onClick={() => setMenu(menu === i ? null : i)}
+                >
+                  {label}
+                  {s.failed && <small>fail</small>}
+                </button>
+                <div className="field">
+                  <input
+                    inputMode="decimal"
+                    disabled={!loaded}
+                    placeholder={loaded ? (rx.load?.toString() ?? '') : '—'}
+                    value={loaded ? s.load : ''}
+                    onChange={(e) => setField(i, { load: e.target.value })}
+                  />
+                  <span>{loaded ? 'lb' : ''}</span>
+                </div>
+                <div className="field">
+                  <input
+                    inputMode="numeric"
+                    placeholder={target?.toString() ?? ''}
+                    value={s.value}
+                    onChange={(e) => setField(i, { value: e.target.value })}
+                  />
+                  <span>{timed ? 's' : 'reps'}</span>
+                </div>
+                <button
+                  className={`check ${done ? 'on' : ''}`}
+                  aria-label="Log set as prescribed"
+                  onClick={() =>
+                    setField(
+                      i,
+                      done
+                        ? { value: '' }
+                        : { value: String(target ?? planned.min), load: s.load || (rx.load?.toString() ?? '') },
+                    )
+                  }
+                >
+                  {Icon.check()}
                 </button>
               </div>
-            )}
+              {menu === i && (
+                <div className="set-menu">
+                  {!s.warmup && (
+                    <button
+                      className={`chip ${s.failed ? 'on fail' : ''}`}
+                      onClick={() => setField(i, { failed: !s.failed })}
+                    >
+                      {s.failed ? '✓ Failure' : 'Mark as failure'}
+                    </button>
+                  )}
+                  <button className="chip" onClick={() => removeSet(i)}>
+                    Remove set
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -409,7 +423,12 @@ function ExerciseCard({
           </button>
         )}
         {!entry.skipped && (
-          <button className="btn ghost small" onClick={() => onChange((e) => ({ ...e, sets: [...e.sets, { load: e.sets.at(-1)?.load ?? '', value: '' }] }))}>
+          <button
+            className="btn ghost small"
+            onClick={() =>
+              onChange((e) => ({ ...e, sets: [...e.sets, { load: e.sets.at(-1)?.load ?? '', value: '' }] }))
+            }
+          >
             + Set
           </button>
         )}

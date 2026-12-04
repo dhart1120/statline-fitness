@@ -7,7 +7,15 @@ const START = '2026-12-07'; // a Monday; Phase 1 runs 6 weeks, to 2027-01-17
 const MID = '2026-12-16'; // a Wednesday in week 2
 
 function session(id: string, windowDate: string, extra: Partial<Session> = {}): Session {
-  return { id, blockId: 'phase-1', windowDate, loggedAt: `${windowDate}T07:00:00Z`, stat: 'strength', entries: [], ...extra };
+  return {
+    id,
+    blockId: 'phase-1',
+    windowDate,
+    loggedAt: `${windowDate}T07:00:00Z`,
+    stat: 'strength',
+    entries: [],
+    ...extra,
+  };
 }
 
 function fixture(extra: Partial<AppData> = {}): AppData {
@@ -33,7 +41,12 @@ function load(d: AppData) {
 }
 
 const block = (id: string) => store.get().blocks.find((b) => b.id === id)!;
-const planned = (id: string, startDate = START): Block => ({ ...phase1Block(startDate), id, name: id, status: 'planned' });
+const planned = (id: string, startDate = START): Block => ({
+  ...phase1Block(startDate),
+  id,
+  name: id,
+  status: 'planned',
+});
 
 beforeEach(() => load(fixture()));
 
@@ -109,7 +122,10 @@ describe('sessions', () => {
   });
 
   it('keeps a cardio note on a saved session', () => {
-    const cardio = session('c1', START, { stat: 'stamina', cardio: { minutes: 25, activity: 'Bike', note: 'resistance 6' } });
+    const cardio = session('c1', START, {
+      stat: 'stamina',
+      cardio: { minutes: 25, activity: 'Bike', note: 'resistance 6' },
+    });
     store.saveSession(cardio);
     expect(store.get().sessions[0]!.cardio).toEqual({ minutes: 25, activity: 'Bike', note: 'resistance 6' });
   });
@@ -142,7 +158,14 @@ describe('profile and exercises', () => {
   });
 
   it('adds a new exercise and updates an existing one in place', () => {
-    const mine: Exercise = { id: 'mine', name: 'Mine', type: 'bodyweight_reps', equipment: 'bodyweight', pattern: 'core', increment: 1 };
+    const mine: Exercise = {
+      id: 'mine',
+      name: 'Mine',
+      type: 'bodyweight_reps',
+      equipment: 'bodyweight',
+      pattern: 'core',
+      increment: 1,
+    };
     store.saveExercise(mine);
     expect(store.get().exercises.at(-1)).toEqual(mine);
     store.saveExercise({ ...mine, name: 'Renamed' });
@@ -177,7 +200,10 @@ describe('plans', () => {
     beforeEach(() => store.createBlock(planned('p2', '2027-01-01')));
 
     it('makes the plan active and clears leftover schedule edits and early end', () => {
-      store.updateBlock('p2', { scheduleChanges: [{ from: '2027-01-05', slots: phase1Block(START).slots, rotation: ['A'] }], endedOn: MID });
+      store.updateBlock('p2', {
+        scheduleChanges: [{ from: '2027-01-05', slots: phase1Block(START).slots, rotation: ['A'] }],
+        endedOn: MID,
+      });
       store.startBlock('p2', MID, MID);
       expect(store.get().activeBlockId).toBe('p2');
       expect(block('p2')).toMatchObject({ status: 'active', startDate: MID, scheduleChanges: [], endedOn: undefined });
@@ -220,7 +246,13 @@ describe('plans', () => {
   describe('duplicateBlock', () => {
     it('copies a plan as a new planned plan starting today', () => {
       const copy = store.duplicateBlock('phase-1', 'p2', MID)!;
-      expect(copy).toMatchObject({ id: 'p2', name: 'Phase 1 (copy)', status: 'planned', startDate: MID, scheduleChanges: [] });
+      expect(copy).toMatchObject({
+        id: 'p2',
+        name: 'Phase 1 (copy)',
+        status: 'planned',
+        startDate: MID,
+        scheduleChanges: [],
+      });
       expect(block('p2')).toEqual(copy);
     });
 

@@ -103,7 +103,12 @@ export function computeBlockState(
 
   // Base for sessions logged today (used by the loggers' live preview).
   const todayWeek = allDays.find((d) => d.date === clock.today)?.week ?? 0;
-  const stat = (s: Stat): StatState => ({ xp: xp[s], rank: rankFor(xp[s]), ring: ringFor(xp[s]), base: baseFor(s, todayWeek) });
+  const stat = (s: Stat): StatState => ({
+    xp: xp[s],
+    rank: rankFor(xp[s]),
+    ring: ringFor(xp[s]),
+    base: baseFor(s, todayWeek),
+  });
   return { days, strength: stat('strength'), stamina: stat('stamina') };
 }
 
@@ -130,7 +135,8 @@ export function lastNote(exerciseId: string, sessions: Session[]): { date: strin
   for (const s of sessions) {
     for (const e of s.entries) {
       const note = e.note?.trim();
-      if (e.exerciseId === exerciseId && note && (!found || s.windowDate >= found.date)) found = { date: s.windowDate, note };
+      if (e.exerciseId === exerciseId && note && (!found || s.windowDate >= found.date))
+        found = { date: s.windowDate, note };
     }
   }
   return found;
@@ -141,7 +147,8 @@ export function lastCardioNote(activity: string, sessions: Session[]): { date: s
   let found: { date: string; note: string } | undefined;
   for (const s of sessions) {
     const note = s.cardio?.note?.trim();
-    if (s.cardio?.activity === activity && note && (!found || s.windowDate >= found.date)) found = { date: s.windowDate, note };
+    if (s.cardio?.activity === activity && note && (!found || s.windowDate >= found.date))
+      found = { date: s.windowDate, note };
   }
   return found;
 }
@@ -159,7 +166,9 @@ export interface Streak {
  * Pass the days of every plan (later plans win a shared date).
  */
 export function currentStreak(days: DayResult[], today: string): Streak | undefined {
-  const sorted = days.filter((d) => d.day.kind !== 'rest' && d.day.date <= today).sort((a, b) => b.day.date.localeCompare(a.day.date));
+  const sorted = days
+    .filter((d) => d.day.kind !== 'rest' && d.day.date <= today)
+    .sort((a, b) => b.day.date.localeCompare(a.day.date));
   let count = 0;
   let since = '';
   for (const d of sorted) {

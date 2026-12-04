@@ -9,7 +9,15 @@ import { prescriptionsFor } from '../engine/session';
 import type { PlannedExercise, Stat } from '../engine/types';
 import { Icon, Ring, RxTag, rankLabel, rxText } from '../ui/components';
 
-const WD_LONG: Record<string, string> = { sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
+const WD_LONG: Record<string, string> = {
+  sun: 'Sun',
+  mon: 'Mon',
+  tue: 'Tue',
+  wed: 'Wed',
+  thu: 'Thu',
+  fri: 'Fri',
+  sat: 'Sat',
+};
 
 export function fmtDate(date: string) {
   const [, m, d] = date.split('-').map(Number) as [number, number, number];
@@ -35,8 +43,13 @@ export function TodayScreen({
 
   // Streak runs across every started plan's scheduled days.
   const allDays = new Map<string, DayResult>();
-  for (const b of data.blocks.filter((x) => x.status !== 'planned').sort((a, c) => a.startDate.localeCompare(c.startDate))) {
-    const days = b.id === block.id ? state.days : computeBlockState(b, data.sessions, exercises, clock, data.profile.windowEnd).days;
+  for (const b of data.blocks
+    .filter((x) => x.status !== 'planned')
+    .sort((a, c) => a.startDate.localeCompare(c.startDate))) {
+    const days =
+      b.id === block.id
+        ? state.days
+        : computeBlockState(b, data.sessions, exercises, clock, data.profile.windowEnd).days;
     for (const d of days) allDays.set(d.day.date, d);
   }
   const streak = currentStreak([...allDays.values()], clock.today);
@@ -120,7 +133,8 @@ export function TodayScreen({
         <>
           <div className="section-label">
             Today’s plan
-            {today.kind === 'strength' && effortForWeek(block, today.week) !== undefined &&
+            {today.kind === 'strength' &&
+              effortForWeek(block, today.week) !== undefined &&
               ` · leave ${effortForWeek(block, today.week)} reps in the tank`}
           </div>
           <div className="card">
@@ -170,7 +184,9 @@ function StrengthPlan({ ctx }: { ctx: AppCtx }) {
   const rxs = prescriptionsFor(day, exercises, prior);
   return (
     <>
-      <div className="note" style={{ marginBottom: 6 }}>{day.template!.name}</div>
+      <div className="note" style={{ marginBottom: 6 }}>
+        {day.template!.name}
+      </div>
       {groupSupersets(day.template!.exercises).map((g) => {
         const items = g.map((p) => {
           const ex = exercises[p.exerciseId]!;
@@ -266,8 +282,16 @@ function StatCard({
           </div>
           <small style={{ marginTop: 8 }}>{win.label}</small>
         </div>
-        <button className={`btn block ${stat}`} onClick={() => onLog(logged?.id)} disabled={win.state !== 'open' && !logged}>
-          {logged ? `Continue ${stat === 'strength' ? (today.day.template?.name ?? 'workout') : 'cardio'}` : stat === 'strength' ? `Start ${today.day.template?.name ?? 'workout'}` : 'Log cardio'}
+        <button
+          className={`btn block ${stat}`}
+          onClick={() => onLog(logged?.id)}
+          disabled={win.state !== 'open' && !logged}
+        >
+          {logged
+            ? `Continue ${stat === 'strength' ? (today.day.template?.name ?? 'workout') : 'cardio'}`
+            : stat === 'strength'
+              ? `Start ${today.day.template?.name ?? 'workout'}`
+              : 'Log cardio'}
         </button>
       </>
     );

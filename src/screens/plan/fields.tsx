@@ -76,7 +76,11 @@ export function StringList({
       {items.map((item, i) => (
         <div className="list-row" key={item}>
           <span>{item}</span>
-          <button className="link" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`Remove ${item}`}>
+          <button
+            className="link"
+            onClick={() => onChange(items.filter((_, j) => j !== i))}
+            aria-label={`Remove ${item}`}
+          >
             Remove
           </button>
         </div>
@@ -98,7 +102,13 @@ export function StringList({
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button type="button" className={`toggle ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+    <button
+      type="button"
+      className={`toggle ${on ? 'on' : ''}`}
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+    >
       <span className="knob" />
       <span className="sr">{label}</span>
     </button>

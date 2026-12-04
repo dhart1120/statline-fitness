@@ -21,7 +21,20 @@ const STATUS_LABEL: Record<DayResult['status'], string> = {
 };
 
 const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const WD_INDEX: Record<string, number> = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
 
@@ -30,11 +43,16 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
   const [mode, setMode] = useState<'calendar' | 'exercises'>('calendar');
   const [blockId, setBlockId] = useState(ctx.block.id);
   const [selected, setSelected] = useState<{ date: string; blockId: string } | null>(null);
-  const [month, setMonth] = useState(() => ({ y: Number(clock.today.slice(0, 4)), m: Number(clock.today.slice(5, 7)) - 1 }));
+  const [month, setMonth] = useState(() => ({
+    y: Number(clock.today.slice(0, 4)),
+    m: Number(clock.today.slice(5, 7)) - 1,
+  }));
   const [exerciseId, setExerciseId] = useState<string | null>(null);
   const scrollTop = () => window.scrollTo(0, 0);
 
-  const started = data.blocks.filter((b) => b.status !== 'planned').sort((a, b) => b.startDate.localeCompare(a.startDate));
+  const started = data.blocks
+    .filter((b) => b.status !== 'planned')
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
   const block = started.find((b) => b.id === blockId) ?? ctx.block;
   const stateOf = (b: Block) =>
     b.id === ctx.block.id ? ctx.state : computeBlockState(b, data.sessions, exercises, clock, data.profile.windowEnd);
@@ -60,7 +78,16 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
     );
   }
   if (exerciseId && exercises[exerciseId]) {
-    return <ExerciseHistory ctx={ctx} exercise={exercises[exerciseId]!} onBack={() => { setExerciseId(null); scrollTop(); }} />;
+    return (
+      <ExerciseHistory
+        ctx={ctx}
+        exercise={exercises[exerciseId]!}
+        onBack={() => {
+          setExerciseId(null);
+          scrollTop();
+        }}
+      />
+    );
   }
 
   const header = (
@@ -69,8 +96,12 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
         <h1>History</h1>
       </header>
       <div className="segmented">
-        <button className={mode === 'calendar' ? 'on' : ''} onClick={() => setMode('calendar')}>Calendar</button>
-        <button className={mode === 'exercises' ? 'on' : ''} onClick={() => setMode('exercises')}>Exercises</button>
+        <button className={mode === 'calendar' ? 'on' : ''} onClick={() => setMode('calendar')}>
+          Calendar
+        </button>
+        <button className={mode === 'exercises' ? 'on' : ''} onClick={() => setMode('exercises')}>
+          Exercises
+        </button>
       </div>
     </>
   );
@@ -79,7 +110,13 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
     return (
       <>
         {header}
-        <ExerciseList ctx={ctx} onOpen={(id) => { setExerciseId(id); scrollTop(); }} />
+        <ExerciseList
+          ctx={ctx}
+          onOpen={(id) => {
+            setExerciseId(id);
+            scrollTop();
+          }}
+        />
       </>
     );
   }
@@ -92,8 +129,16 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
   const shift = (delta: number) =>
     setMonth(({ y, m }) => ({ y: y + Math.floor((m + delta) / 12), m: (((m + delta) % 12) + 12) % 12 }));
   const todayY = Number(clock.today.slice(0, 4));
-  const years = [...started.map((b) => Number(b.startDate.slice(0, 4))), ...started.map((b) => Number(endDate(b).slice(0, 4))), todayY, month.y];
-  const yearOptions = Array.from({ length: Math.max(...years) - Math.min(...years) + 1 }, (_, i) => Math.min(...years) + i);
+  const years = [
+    ...started.map((b) => Number(b.startDate.slice(0, 4))),
+    ...started.map((b) => Number(endDate(b).slice(0, 4))),
+    todayY,
+    month.y,
+  ];
+  const yearOptions = Array.from(
+    { length: Math.max(...years) - Math.min(...years) + 1 },
+    (_, i) => Math.min(...years) + i,
+  );
   const onTodayMonth = clock.today.startsWith(first.slice(0, 8));
 
   return (
@@ -123,14 +168,17 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
           <b>{block.name}</b>
         )}
         <p className="note" style={{ marginBottom: 0 }}>
-          {fmtDate(block.startDate)} · {block.weeks} weeks{block.endedOn ? ` · ended early ${fmtDate(block.endedOn)}` : ''}
+          {fmtDate(block.startDate)} · {block.weeks} weeks
+          {block.endedOn ? ` · ended early ${fmtDate(block.endedOn)}` : ''}
         </p>
       </div>
 
       <div className="card">
         <XpTrack label="Strength" color="var(--strength)" s={state.strength} />
         <XpTrack label="Cardio" color="var(--stamina)" s={state.stamina} />
-        <p className="note" style={{ margin: 0 }}>Hit 900 XP (90% of the plan) to finish the block at 4/4.</p>
+        <p className="note" style={{ margin: 0 }}>
+          Hit 900 XP (90% of the plan) to finish the block at 4/4.
+        </p>
       </div>
 
       <div className="card">
@@ -138,14 +186,22 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
           <button className="btn ghost small" onClick={() => shift(-1)} aria-label="Previous month">
             {Icon.back(16)}
           </button>
-          <select value={month.m} onChange={(e) => setMonth((x) => ({ ...x, m: Number(e.target.value) }))} aria-label="Month">
+          <select
+            value={month.m}
+            onChange={(e) => setMonth((x) => ({ ...x, m: Number(e.target.value) }))}
+            aria-label="Month"
+          >
             {MONTHS.map((name, i) => (
               <option key={name} value={i}>
                 {name}
               </option>
             ))}
           </select>
-          <select value={month.y} onChange={(e) => setMonth((x) => ({ ...x, y: Number(e.target.value) }))} aria-label="Year">
+          <select
+            value={month.y}
+            onChange={(e) => setMonth((x) => ({ ...x, y: Number(e.target.value) }))}
+            aria-label="Year"
+          >
             {yearOptions.map((y) => (
               <option key={y} value={y}>
                 {y}
@@ -181,7 +237,11 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
             const num = <span className="num">{Number(date.slice(8))}</span>;
             if (!hit) {
               return (
-                <div key={date} className={`day none ${isToday ? 'today' : ''}`} aria-label={isToday ? 'Today' : undefined}>
+                <div
+                  key={date}
+                  className={`day none ${isToday ? 'today' : ''}`}
+                  aria-label={isToday ? 'Today' : undefined}
+                >
                   {num}
                 </div>
               );
@@ -204,11 +264,26 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
           })}
         </div>
         <div className="legend">
-          <span><i style={{ background: 'var(--strength)' }} />Strength</span>
-          <span><i style={{ background: 'var(--stamina)' }} />Cardio</span>
-          <span><i style={{ boxShadow: 'inset 0 0 0 2px var(--warn)' }} />Partial</span>
-          <span><i style={{ background: '#3a1f22' }} />Missed</span>
-          <span><i className="legend-today" />Today</span>
+          <span>
+            <i style={{ background: 'var(--strength)' }} />
+            Strength
+          </span>
+          <span>
+            <i style={{ background: 'var(--stamina)' }} />
+            Cardio
+          </span>
+          <span>
+            <i style={{ boxShadow: 'inset 0 0 0 2px var(--warn)' }} />
+            Partial
+          </span>
+          <span>
+            <i style={{ background: '#3a1f22' }} />
+            Missed
+          </span>
+          <span>
+            <i className="legend-today" />
+            Today
+          </span>
         </div>
       </div>
     </>
@@ -239,7 +314,10 @@ function XpTrack({ label, color, s }: { label: string; color: string; s: StatSta
 
 /** One logged set as text, e.g. "8 @ 50 (fail)". */
 export function fmtSet(ex: Exercise | undefined, s: LoggedSet): string {
-  const v = ex?.type === 'timed_hold' || s.seconds !== undefined ? `${s.seconds ?? 0}s` : `${s.reps ?? 0}${s.load ? ` @ ${s.load}` : ''}`;
+  const v =
+    ex?.type === 'timed_hold' || s.seconds !== undefined
+      ? `${s.seconds ?? 0}s`
+      : `${s.reps ?? 0}${s.load ? ` @ ${s.load}` : ''}`;
   return s.failed ? `${v} (fail)` : v;
 }
 
@@ -425,7 +503,6 @@ function ExerciseList({ ctx, onOpen }: { ctx: AppCtx; onOpen: (id: string) => vo
   );
 }
 
-
 /** Every logged performance of one exercise, newest first, with a best-set summary. */
 function ExerciseHistory({ ctx, exercise, onBack }: { ctx: AppCtx; exercise: Exercise; onBack: () => void }) {
   const history = exerciseHistory(exercise.id, ctx.data.sessions);
@@ -438,7 +515,8 @@ function ExerciseHistory({ ctx, exercise, onBack }: { ctx: AppCtx; exercise: Exe
     for (const s of working(entry.sets)) {
       const load = s.load ?? 0;
       const value = (exercise.type === 'timed_hold' ? s.seconds : s.reps) ?? 0;
-      if (!best || load > best.load || (load === best.load && value > best.value)) best = { load, value, date: session.windowDate };
+      if (!best || load > best.load || (load === best.load && value > best.value))
+        best = { load, value, date: session.windowDate };
     }
   }
   const first = history.at(-1);
@@ -457,8 +535,10 @@ function ExerciseHistory({ ctx, exercise, onBack }: { ctx: AppCtx; exercise: Exe
           <div className="detail-row" style={{ paddingTop: 0 }}>
             <span>Best set</span>
             <span>
-              {exercise.type === 'timed_hold' ? `${best.value}s` : `${best.value} reps${best.load ? ` @ ${best.load} lb` : ''}`} ·{' '}
-              {fmtDate(best.date)}
+              {exercise.type === 'timed_hold'
+                ? `${best.value}s`
+                : `${best.value} reps${best.load ? ` @ ${best.load} lb` : ''}`}{' '}
+              · {fmtDate(best.date)}
             </span>
           </div>
           {exercise.type === 'weighted_reps' && firstTop > 0 && best.load > firstTop && (
@@ -480,9 +560,17 @@ function ExerciseHistory({ ctx, exercise, onBack }: { ctx: AppCtx; exercise: Exe
           <div className="history-row" key={`${session.id}-${entry.plannedExerciseId}`}>
             <div>
               <b>{fmtDate(session.windowDate)}</b>
-              <small className="note"> {blockName(session.blockId)}{entry.swap === 'oneDay' ? ' · swap' : ''}</small>
+              <small className="note">
+                {' '}
+                {blockName(session.blockId)}
+                {entry.swap === 'oneDay' ? ' · swap' : ''}
+              </small>
             </div>
-            <div className="sets">{working(entry.sets).map((s) => fmtSet(exercise, s)).join(', ')}</div>
+            <div className="sets">
+              {working(entry.sets)
+                .map((s) => fmtSet(exercise, s))
+                .join(', ')}
+            </div>
             {entry.note && <div className="entry-note">{entry.note}</div>}
           </div>
         ))}

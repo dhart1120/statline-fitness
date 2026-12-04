@@ -22,7 +22,13 @@ export type View =
 
 export const WEEK: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const WD_SHORT: Record<Weekday, string> = {
-  mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun',
+  mon: 'Mon',
+  tue: 'Tue',
+  wed: 'Wed',
+  thu: 'Thu',
+  fri: 'Fri',
+  sat: 'Sat',
+  sun: 'Sun',
 };
 const NEXT_KIND: Record<SlotKind, SlotKind> = { strength: 'stamina', stamina: 'rest', rest: 'strength' };
 const KIND_LABEL: Record<SlotKind, string> = { strength: 'Lift', stamina: 'Cardio', rest: 'Rest' };
@@ -124,7 +130,12 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
       <div className="card">
         <div className="week-grid">
           {WEEK.map((wd) => (
-            <button key={wd} className={`slot k-${slots[wd]}`} onClick={() => cycle(wd)} aria-label={`${WD_SHORT[wd]}: ${KIND_LABEL[slots[wd]]}`}>
+            <button
+              key={wd}
+              className={`slot k-${slots[wd]}`}
+              onClick={() => cycle(wd)}
+              aria-label={`${WD_SHORT[wd]}: ${KIND_LABEL[slots[wd]]}`}
+            >
               <span className="wd">{WD_SHORT[wd]}</span>
               <span className="kind">{KIND_LABEL[slots[wd]]}</span>
             </button>
@@ -159,7 +170,12 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
                 <button
                   className="chip-x"
                   aria-label={`Remove ${block.templates[id]?.name ?? id} from rotation`}
-                  onClick={() => setSchedule(slots, rotation.filter((_, j) => j !== i))}
+                  onClick={() =>
+                    setSchedule(
+                      slots,
+                      rotation.filter((_, j) => j !== i),
+                    )
+                  }
                 >
                   ×
                 </button>
@@ -192,7 +208,11 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
         {WEEK.filter((wd) => slots[wd] === 'stamina').map((wd) => {
           const s = block.staminaDays[wd];
           return (
-            <button className="nav-row" key={wd} onClick={() => go({ kind: 'stamina', blockId: block.id, weekday: wd })}>
+            <button
+              className="nav-row"
+              key={wd}
+              onClick={() => go({ kind: 'stamina', blockId: block.id, weekday: wd })}
+            >
               <span>{WD_SHORT[wd]}</span>
               <span className="rx">
                 {s ? `${s.targetMin}${s.maxMin ? `–${s.maxMin}` : ''} min · ${s.checklist.length} to-do` : 'Not set'} ›
@@ -212,7 +232,9 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
         <div className="form-row stacked">
           <label>
             Reps in reserve
-            <small className="note" style={{ display: 'block' }}>Target effort by week</small>
+            <small className="note" style={{ display: 'block' }}>
+              Target effort by week
+            </small>
           </label>
           <div className="rir-grid">
             {block.weeklyEffort.slice(0, weeks).map((r, i) => (
@@ -232,14 +254,16 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
           </div>
         </div>
       </div>
-
     </>
   );
 }
 
 function rotationPreview(rotation: string[], liftDays: number, block: Block): string {
   const n = Math.max(liftDays * 2, rotation.length);
-  const seq = Array.from({ length: n }, (_, i) => block.templates[rotation[i % rotation.length]!]?.name.replace(/^Day /, '') ?? '?');
+  const seq = Array.from(
+    { length: n },
+    (_, i) => block.templates[rotation[i % rotation.length]!]?.name.replace(/^Day /, '') ?? '?',
+  );
   const weeks: string[] = [];
   for (let i = 0; i < seq.length; i += liftDays) weeks.push(seq.slice(i, i + liftDays).join('/'));
   return `${weeks.slice(0, 2).join(', then ')}…`;

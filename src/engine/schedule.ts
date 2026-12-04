@@ -49,12 +49,7 @@ export function scheduleOn(block: Block, date: string): { slots: Block['slots'];
  * Record a schedule edit. Before the block starts it replaces the base schedule; once running it
  * takes effect from `from` (normally tomorrow) so past days keep their original meaning.
  */
-export function withScheduleChange(
-  block: Block,
-  slots: Block['slots'],
-  rotation: string[],
-  from: string,
-): Block {
+export function withScheduleChange(block: Block, slots: Block['slots'], rotation: string[], from: string): Block {
   if (from <= block.startDate) return { ...block, slots, rotation, scheduleChanges: [] };
   const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);
   return { ...block, scheduleChanges: [...kept, { from, slots, rotation }] };

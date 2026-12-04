@@ -96,18 +96,29 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
             ))}
           </div>
           <div className="stepper">
-            <button onClick={() => step(-5)} aria-label="Minus 5 minutes">−</button>
+            <button onClick={() => step(-5)} aria-label="Minus 5 minutes">
+              −
+            </button>
             <div className="val">
               <input
                 inputMode="numeric"
                 value={minutes}
                 onChange={(e) => setMinutes(Number(e.target.value.replace(/\D/g, '')) || 0)}
-                style={{ width: 100, background: 'none', border: 0, textAlign: 'center', fontSize: 44, fontWeight: 700 }}
+                style={{
+                  width: 100,
+                  background: 'none',
+                  border: 0,
+                  textAlign: 'center',
+                  fontSize: 44,
+                  fontWeight: 700,
+                }}
                 aria-label="Minutes"
               />
               <small>minutes</small>
             </div>
-            <button onClick={() => step(5)} aria-label="Plus 5 minutes">+</button>
+            <button onClick={() => step(5)} aria-label="Plus 5 minutes">
+              +
+            </button>
           </div>
           <p className="note" style={{ textAlign: 'center', margin: 0 }}>
             Target {plan.targetMin} min{plan.maxMin ? ` · bonus up to ${plan.maxMin} min` : ''}
@@ -158,7 +169,10 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
         <div className="inner">
           {outsideWindow && <div className="warn-box">Outside the workout window — this session won’t earn XP.</div>}
           <button className="btn block stamina" onClick={finish} style={{ marginTop: 0 }}>
-            {past ? 'Save' : 'Finish'} · {preview.tier === 'none' ? 'no credit' : `${preview.tier === 'partial' ? 'partial · ' : ''}+${Math.round(preview.xp)} XP`}
+            {past ? 'Save' : 'Finish'} ·{' '}
+            {preview.tier === 'none'
+              ? 'no credit'
+              : `${preview.tier === 'partial' ? 'partial · ' : ''}+${Math.round(preview.xp)} XP`}
           </button>
         </div>
       </div>

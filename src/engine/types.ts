@@ -3,23 +3,8 @@ export type Weekday = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
 export type SlotKind = Stat | 'rest';
 
 export type ExerciseType = 'weighted_reps' | 'bodyweight_reps' | 'timed_hold';
-export type Equipment =
-  | 'dumbbell'
-  | 'barbell'
-  | 'machine'
-  | 'cable'
-  | 'kettlebell'
-  | 'bodyweight';
-export type MovementPattern =
-  | 'squat'
-  | 'hinge'
-  | 'lunge'
-  | 'h_push'
-  | 'h_pull'
-  | 'v_push'
-  | 'v_pull'
-  | 'core'
-  | 'arms';
+export type Equipment = 'dumbbell' | 'barbell' | 'machine' | 'cable' | 'kettlebell' | 'bodyweight';
+export type MovementPattern = 'squat' | 'hinge' | 'lunge' | 'h_push' | 'h_pull' | 'v_push' | 'v_pull' | 'core' | 'arms';
 
 export interface Exercise {
   id: string;

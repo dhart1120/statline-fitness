@@ -39,7 +39,14 @@ export function ExerciseLibrary({ data, block, onBack }: AppCtx & { onBack: () =
           <button
             className="btn small strength"
             onClick={() =>
-              setEditing({ id: newId(), name: '', type: 'weighted_reps', equipment: 'dumbbell', pattern: 'h_push', increment: 5 })
+              setEditing({
+                id: newId(),
+                name: '',
+                type: 'weighted_reps',
+                equipment: 'dumbbell',
+                pattern: 'h_push',
+                increment: 5,
+              })
             }
           >
             + New
@@ -106,7 +113,13 @@ function ExerciseForm({
       <div className="card">
         <div className="form-row">
           <label htmlFor="exname">Name</label>
-          <input id="exname" value={ex.name} placeholder="e.g. Incline DB press" style={{ width: 200 }} onChange={(e) => set({ name: e.target.value })} />
+          <input
+            id="exname"
+            value={ex.name}
+            placeholder="e.g. Incline DB press"
+            style={{ width: 200 }}
+            onChange={(e) => set({ name: e.target.value })}
+          />
         </div>
         <div className="form-row">
           <label htmlFor="extype">Logged as</label>
@@ -115,7 +128,11 @@ function ExerciseForm({
             value={ex.type}
             onChange={(e) => {
               const type = e.target.value as ExerciseType;
-              set({ type, increment: type === 'timed_hold' ? 5 : type === 'bodyweight_reps' ? 1 : ex.increment, maxLoad: type === 'weighted_reps' ? ex.maxLoad : undefined });
+              set({
+                type,
+                increment: type === 'timed_hold' ? 5 : type === 'bodyweight_reps' ? 1 : ex.increment,
+                maxLoad: type === 'weighted_reps' ? ex.maxLoad : undefined,
+              });
             }}
           >
             {(Object.keys(TYPE_LABEL) as ExerciseType[]).map((t) => (
@@ -138,7 +155,9 @@ function ExerciseForm({
         <div className="form-row">
           <label htmlFor="expat">
             Movement
-            <small className="note" style={{ display: 'block' }}>Used to suggest swaps</small>
+            <small className="note" style={{ display: 'block' }}>
+              Used to suggest swaps
+            </small>
           </label>
           <select id="expat" value={ex.pattern} onChange={(e) => set({ pattern: e.target.value as MovementPattern })}>
             {(Object.keys(PATTERN_LABEL) as MovementPattern[]).map((g) => (
@@ -158,7 +177,9 @@ function ExerciseForm({
           <div className="form-row">
             <label htmlFor="exmax">
               Heaviest available (lb)
-              <small className="note" style={{ display: 'block' }}>Optional — switches to rep progression at max</small>
+              <small className="note" style={{ display: 'block' }}>
+                Optional — switches to rep progression at max
+              </small>
             </label>
             <input
               id="exmax"
@@ -172,7 +193,14 @@ function ExerciseForm({
         {ex.type === 'timed_hold' && (
           <div className="form-row">
             <label>Progress step</label>
-            <NumStepper label="Seconds per step" value={ex.increment} min={1} max={60} suffix="s" onChange={(v) => set({ increment: v })} />
+            <NumStepper
+              label="Seconds per step"
+              value={ex.increment}
+              min={1}
+              max={60}
+              suffix="s"
+              onChange={(v) => set({ increment: v })}
+            />
           </div>
         )}
       </div>
@@ -184,7 +212,9 @@ function ExerciseForm({
       {!isNew && (
         <div className="card" style={{ marginTop: 16 }}>
           {usedBy ? (
-            <p className="note" style={{ margin: 0 }}>{usedBy}, so it can’t be deleted.</p>
+            <p className="note" style={{ margin: 0 }}>
+              {usedBy}, so it can’t be deleted.
+            </p>
           ) : (
             <button
               className="link danger"

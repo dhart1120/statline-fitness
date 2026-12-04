@@ -11,10 +11,7 @@ import { type Meta, metaOf, syncDiff } from './syncDiff';
  *   users/{uid}/sessions/{id}   one document per logged session
  * Firestore's offline cache makes writes apply locally right away and sync when online.
  */
-export type SyncState =
-  | { status: 'loading' }
-  | { status: 'ready' }
-  | { status: 'error'; message: string };
+export type SyncState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string };
 
 const BATCH_LIMIT = 450;
 
@@ -67,14 +64,22 @@ export function startSync(user: User, onState: (s: SyncState) => void): () => vo
   };
   const fail = (e: Error) => onState({ status: 'error', message: e.message });
 
-  const offUser = onSnapshot(r.user, (snap) => {
-    meta = snap.exists() ? (snap.data() as Meta) : null;
-    emit();
-  }, fail);
-  const offSessions = onSnapshot(r.sessions, (snap) => {
-    sessions = snap.docs.map((d) => d.data() as Session);
-    emit();
-  }, fail);
+  const offUser = onSnapshot(
+    r.user,
+    (snap) => {
+      meta = snap.exists() ? (snap.data() as Meta) : null;
+      emit();
+    },
+    fail,
+  );
+  const offSessions = onSnapshot(
+    r.sessions,
+    (snap) => {
+      sessions = snap.docs.map((d) => d.data() as Session);
+      emit();
+    },
+    fail,
+  );
 
   return () => {
     offUser();

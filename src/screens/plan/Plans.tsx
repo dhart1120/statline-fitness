@@ -81,8 +81,8 @@ export function PlansList(ctx: AppCtx & { go: (v: View) => void }) {
         <PlanRow ctx={ctx} block={active} onOpen={() => go({ kind: 'block', blockId: active.id })} />
         {needsNext && (
           <p className="note">
-            This plan is finished. Start one of your other plans or create a new one — there are no workout windows until
-            you do.
+            This plan is finished. Start one of your other plans or create a new one — there are no workout windows
+            until you do.
           </p>
         )}
       </div>
@@ -197,7 +197,12 @@ export function BlockActions(ctx: AppCtx & { go: (v: View) => void }) {
             className="btn ghost small"
             style={{ color: 'var(--bad)' }}
             onClick={() => {
-              if (!confirm(`End ${block.name} early? Your ranks so far are kept, and there are no more windows for this plan.`)) return;
+              if (
+                !confirm(
+                  `End ${block.name} early? Your ranks so far are kept, and there are no more windows for this plan.`,
+                )
+              )
+                return;
               store.endBlockEarly(block.id, clock.today);
             }}
           >
@@ -246,7 +251,13 @@ export function StartPlan({ block, data, clock, onDone, onBack }: AppCtx & { onD
       <div className="card">
         <div className="form-row">
           <label htmlFor="startdate">First day</label>
-          <input id="startdate" type="date" min={clock.today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <input
+            id="startdate"
+            type="date"
+            min={clock.today}
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+          />
         </div>
       </div>
       <p className="note">
@@ -254,7 +265,9 @@ export function StartPlan({ block, data, clock, onDone, onBack }: AppCtx & { onD
         windows.
       </p>
       {willEnd && (
-        <div className="warn-box">{willEnd.name} is still running. Starting this plan ends it early — its ranks so far are kept.</div>
+        <div className="warn-box">
+          {willEnd.name} is still running. Starting this plan ends it early — its ranks so far are kept.
+        </div>
       )}
       <button
         className="btn block strength"

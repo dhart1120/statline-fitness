@@ -3,7 +3,13 @@ import { MAX_RANK } from '../engine/constants';
 import type { Prescription } from '../engine/strength';
 import type { Exercise, PlannedExercise } from '../engine/types';
 
-const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+const P = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const;
 
 export const Icon = {
   dumbbell: (s = 20) => (

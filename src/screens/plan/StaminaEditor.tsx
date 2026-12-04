@@ -26,13 +26,17 @@ export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: We
             max={240}
             step={5}
             suffix="min"
-            onChange={(v) => save({ targetMin: v, maxMin: day.maxMin !== undefined ? Math.max(v + 5, day.maxMin) : undefined })}
+            onChange={(v) =>
+              save({ targetMin: v, maxMin: day.maxMin !== undefined ? Math.max(v + 5, day.maxMin) : undefined })
+            }
           />
         </div>
         <div className="form-row">
           <label>
             Bonus for extra time
-            <small className="note" style={{ display: 'block' }}>Off for easy days</small>
+            <small className="note" style={{ display: 'block' }}>
+              Off for easy days
+            </small>
           </label>
           <Toggle
             label="Bonus for extra time"
@@ -68,12 +72,20 @@ export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: We
 
       <div className="section-label">Activities</div>
       <div className="card">
-        <StringList items={day.activities} onChange={(activities) => save({ activities })} placeholder="Add activity (e.g. Rower)" />
+        <StringList
+          items={day.activities}
+          onChange={(activities) => save({ activities })}
+          placeholder="Add activity (e.g. Rower)"
+        />
       </div>
 
       <div className="section-label">Also today — required for full credit</div>
       <div className="card">
-        <StringList items={day.checklist} onChange={(checklist) => save({ checklist })} placeholder="Add item (e.g. 10 min mobility)" />
+        <StringList
+          items={day.checklist}
+          onChange={(checklist) => save({ checklist })}
+          placeholder="Add item (e.g. 10 min mobility)"
+        />
       </div>
     </>
   );

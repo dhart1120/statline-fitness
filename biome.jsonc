@@ -9,7 +9,7 @@
     "includes": ["**", "!!**/dist", "!!**/dev-dist", "!**/package-lock.json", "!tasks", "!**/*.md", "!firebase.json"]
   },
   "formatter": {
-    "enabled": false,
+    "enabled": true,
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 120

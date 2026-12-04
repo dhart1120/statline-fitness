@@ -55,7 +55,10 @@ export default function App() {
   const logCtx = logBlock && {
     ...ctx,
     block: logBlock,
-    state: logBlock.id === block.id ? state : computeBlockState(logBlock, data.sessions, exercises, clock, data.profile.windowEnd),
+    state:
+      logBlock.id === block.id
+        ? state
+        : computeBlockState(logBlock, data.sessions, exercises, clock, data.profile.windowEnd),
     date: logging!.date,
     existing: data.sessions.find((s) => s.id === logging!.sessionId),
   };
@@ -67,35 +70,44 @@ export default function App() {
   return (
     <>
       {toast && (
-        <Toast title={toast.title} body={toast.body} color={toast.stat === 'strength' ? 'var(--strength)' : 'var(--stamina)'} />
+        <Toast
+          title={toast.title}
+          body={toast.body}
+          color={toast.stat === 'strength' ? 'var(--strength)' : 'var(--stamina)'}
+        />
       )}
       {logCtx && logging!.stat === 'strength' && <LogStrength {...logCtx} onClose={closeLog} onDone={setToast} />}
       {logCtx && logging!.stat === 'stamina' && <LogStamina {...logCtx} onClose={closeLog} onDone={setToast} />}
       {/* Kept mounted (just hidden) while logging so screens keep their place. */}
       <div style={{ display: logCtx ? 'none' : undefined }}>
-        
-          <div className="app">
-            {tab === 'today' && <TodayScreen {...ctx} onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })} onPlans={() => setTab('plan')} onSettings={() => setTab('settings')} />}
-            {tab === 'history' && <HistoryScreen {...ctx} onLog={openLog} />}
-            {tab === 'plan' && <PlanScreen {...ctx} />}
-            {tab === 'settings' && <SettingsScreen {...ctx} />}
-          </div>
-          <nav className="tabbar">
-            {(
-              [
-                ['today', 'Today', Icon.home()],
-                ['history', 'History', Icon.calendar()],
-                ['plan', 'Plan', Icon.list()],
-                ['settings', 'Settings', Icon.gear()],
-              ] as const
-            ).map(([id, label, icon]) => (
-              <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-                {icon}
-                {label}
-              </button>
-            ))}
-          </nav>
-        
+        <div className="app">
+          {tab === 'today' && (
+            <TodayScreen
+              {...ctx}
+              onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })}
+              onPlans={() => setTab('plan')}
+              onSettings={() => setTab('settings')}
+            />
+          )}
+          {tab === 'history' && <HistoryScreen {...ctx} onLog={openLog} />}
+          {tab === 'plan' && <PlanScreen {...ctx} />}
+          {tab === 'settings' && <SettingsScreen {...ctx} />}
+        </div>
+        <nav className="tabbar">
+          {(
+            [
+              ['today', 'Today', Icon.home()],
+              ['history', 'History', Icon.calendar()],
+              ['plan', 'Plan', Icon.list()],
+              ['settings', 'Settings', Icon.gear()],
+            ] as const
+          ).map(([id, label, icon]) => (
+            <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+              {icon}
+              {label}
+            </button>
+          ))}
+        </nav>
       </div>
     </>
   );
