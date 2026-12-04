@@ -79,7 +79,7 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
     - A mid-plan change keeps the phase (tomorrow isn't day 1).
   - Files: `src/engine/types.ts`, `src/engine/schedule.ts`, `src/engine/engine.test.ts`
 
-- [ ] Task 4: `legacyToCycle` and parity tests
+- [x] Task 4: `legacyToCycle` and parity tests
   - Acceptance:
     - A new `src/engine/legacy.ts` holds the frozen legacy day replay (moved out of
       `schedule.ts`; the fallback calls it) and `legacyToCycle(block)`, which returns

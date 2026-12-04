@@ -41,10 +41,11 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 
 | Term | Meaning |
 |---|---|
-| **Plan** | A fixed length (weeks), weekly schedule, workouts (templates), and progression rules. Ranks reset per plan. Called a "block" in code. |
+| **Plan** | A fixed length (weeks), a repeating cycle of days, workouts (templates), and progression rules. Ranks reset per plan. Called a "block" in code. |
 | **Template** | A named workout (Day A, Day B) — an ordered list of planned exercises. |
-| **Slot** | A scheduled weekday with a kind: `strength`, `stamina`, or `rest`. |
-| **Rotation** | The order templates cycle through strength slots (e.g. `[A, B]` → A/B/A, B/A/B). |
+| **Cycle** | The plan's schedule: a list of days (1 week, 2 weeks, or 2–28 days) that repeats for the plan's length. |
+| **Cycle day** | One day of the cycle: a workout per stat (e.g. Day A + Cardio 20 min), or nothing (rest). |
+| **Cardio workout** | Named cardio targets (minutes, cap, activities, checklist) that cycle days refer to. |
 | **Window** | The time range on a scheduled day in which a session must be logged. |
 | **Session** | One logged workout inside a window. |
 | **Entry** | One exercise within a session (with its sets). |
@@ -58,18 +59,26 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 A plan defines:
 
 - `name`, `startDate`, `weeks`
-- `slots`: weekday → `strength` | `stamina` | `rest`
-- `rotation`: list of template ids for strength slots
-- `templates`: exercises with sets, rep range (or time range), progression rule
-- `staminaDays`: per weekday, target minutes, optional max minutes, checklist items
+- `cycle`: the repeating list of days, each mapping a stat to a workout id (`{ strength: 'A', stamina:
+  'cardio-tue' }`); an empty day is a rest day
+- `templates`: strength workouts — exercises with sets, rep range (or time range), progression rule
+- `cardioWorkouts`: named cardio targets — minutes, optional max minutes, activities, checklist
 - `weeklyEffort`: target reps-in-reserve (RIR) by week (informational in v1)
 - `unlocks`: milestone rules (see §9)
 
-**Template assignment.** The *k*-th strength slot of the plan (0-indexed across all
-weeks) uses `rotation[k % rotation.length]`. With Mon/Wed/Fri slots and rotation
-`[A, B]` this naturally yields A/B/A, then B/A/B.
+**Cycle days.** A date's cycle day is `daysBetween(anchor, date) mod cycleLength`. Whole-week cycles
+(7, 14, …) anchor to the Monday on or before the start date, so their days mean weekdays whichever
+day the plan starts; other lengths anchor to the start date. The cycle is fixed to the calendar: a
+missed day doesn't shift it, and a mid-plan edit keeps the same anchor instead of restarting.
+Alternating A/B on Mon/Wed/Fri is a 14-day cycle (A/B/A, then B/A/B). At most one workout per stat
+per day.
 
-**Windows.** Each non-rest day has a window, default **04:00–23:59 local time**,
+**Older plans** were stored as weekday `slots` (`strength` | `stamina` | `rest`), a lift
+`rotation` (the *k*-th lift day used `rotation[k % rotation.length]`, counting across schedule
+changes) and `staminaDays` per weekday. `migrate()` converts them to cycles that schedule exactly
+the same days (`engine/legacy.ts`).
+
+**Windows.** Each day with a workout has a window, default **04:00–23:59 local time**,
 configurable per user (and optionally per weekday). Rest days have no window and
 no penalty.
 
@@ -281,12 +290,12 @@ users/{uid}
 
 Plan
   id, name, status ('planned'|'active'|'completed'|'ended_early'), startDate, weeks, endedOn?,
-  slots: { mon: 'strength', tue: 'stamina', ..., sun: 'rest' },
-  rotation: ['A', 'B'],
+  cycle: [{ strength: 'A' }, { stamina: 'cardio-tue' }, ..., {}],   // repeating days
   templates: { A: { name, exercises: [PlannedExercise] }, B: {...} },
-  staminaDays: { tue: { targetMin, maxMin?, activities[], checklist[] }, ... },
+  cardioWorkouts: { 'cardio-tue': { id, name, targetMin, maxMin?, activities[], note?, checklist[] } },
   weeklyEffort: [3,3,3,2,2,2],
-  notes?, scheduleChanges?          // schedule edits that apply from a date on
+  notes?, scheduleChanges?          // [{ from, cycle }]: schedule edits that apply from a date on
+  slots?, rotation?, staminaDays?   // legacy weekday schedule; kept on old documents, read by migrate()
 
 users/{uid}/sessions/{sessionId}
   blockId, windowDate ('2026-12-07'), loggedAt, stat ('strength'|'stamina'),
