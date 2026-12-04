@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { LogProps } from '../App';
+import { newId, store } from '../data/store';
+import { windowInfo } from '../data/useClock';
 import { chronological, computeBlockState, lastCardioNote } from '../engine/block';
 import { blockDay } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
 import type { Session } from '../engine/types';
-import { newId, store } from '../data/store';
-import { windowInfo } from '../data/useClock';
 import { Icon, rankLabel } from '../ui/components';
 import { fmtDate } from './Today';
 

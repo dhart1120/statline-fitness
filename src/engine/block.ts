@@ -1,7 +1,7 @@
 import { MAX_RANK, MISS_PENALTY_FRACTION, RANK_THRESHOLDS } from './constants';
 import { parseTime } from './dates';
-import { baseXp, blockDays, type BlockDay } from './schedule';
-import { scoreSession, type SessionResult } from './session';
+import { type BlockDay, baseXp, blockDays } from './schedule';
+import { type SessionResult, scoreSession } from './session';
 import type { Block, Exercise, Session, Stat } from './types';
 
 export type DayStatus = 'rest' | 'upcoming' | 'open' | 'full' | 'partial' | 'missed';
@@ -166,9 +166,9 @@ export function currentStreak(days: DayResult[], today: string): Streak | undefi
     if (d.status === 'full' || d.status === 'partial') {
       count++;
       since = d.day.date;
-    } else if (d.status === 'open' || d.status === 'upcoming') {
-      continue; // today, not done yet
-    } else break;
+    } else if (d.status !== 'open' && d.status !== 'upcoming') {
+      break; // open/upcoming is today, not done yet: it neither counts nor breaks the streak
+    }
   }
   return count > 0 ? { count, since } : undefined;
 }

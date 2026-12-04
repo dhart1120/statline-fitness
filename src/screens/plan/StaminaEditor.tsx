@@ -1,6 +1,6 @@
 import type { AppCtx } from '../../App';
-import type { StaminaDay, Weekday } from '../../engine/types';
 import { store } from '../../data/store';
+import type { StaminaDay, Weekday } from '../../engine/types';
 import { NumStepper, PageHead, StringList, Toggle } from './fields';
 import { WD_SHORT } from './PlanScreen';
 

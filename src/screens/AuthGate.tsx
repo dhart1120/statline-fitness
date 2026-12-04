@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { startSync, type SyncState } from '../data/cloud';
+import { type ReactNode, useEffect, useState } from 'react';
+import { APP_NAME } from '../appName';
+import { type SyncState, startSync } from '../data/cloud';
 import { signIn, watchAuth } from '../data/firebase';
 import { drafts } from '../data/store';
-import { APP_NAME } from '../appName';
 
 /** Cloud mode: nothing renders until the user is signed in and their data has loaded. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -19,6 +19,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       }),
     [],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restart sync only when the signed-in account changes, not on every new user object
   useEffect(() => {
     if (!user) return;
     setSync({ status: 'loading' });

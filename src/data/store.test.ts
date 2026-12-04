@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Block, Exercise, Session } from '../engine/types';
 import { EXERCISES, phase1Block } from './phase1';
-import { blockPhase, isRunning, migrate, seed, setData, store, type AppData, type Backend } from './store';
+import { type AppData, type Backend, blockPhase, isRunning, migrate, seed, setData, store } from './store';
 
 const START = '2026-12-07'; // a Monday; Phase 1 runs 6 weeks, to 2027-01-17
 const MID = '2026-12-16'; // a Wednesday in week 2

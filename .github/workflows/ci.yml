@@ -23,6 +23,8 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
+      # Lint + format check; the pre-commit hook fixes these locally, this catches --no-verify.
+      - run: npm run lint
       - run: npm test
       # Typecheck + production build (the same build the deploy job ships).
       - run: npm run build

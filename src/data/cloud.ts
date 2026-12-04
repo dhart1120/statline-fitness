@@ -1,9 +1,9 @@
 import type { User } from 'firebase/auth';
-import { collection, doc, onSnapshot, writeBatch, type DocumentReference, type WriteBatch } from 'firebase/firestore';
+import { collection, type DocumentReference, doc, onSnapshot, type WriteBatch, writeBatch } from 'firebase/firestore';
 import type { Session } from '../engine/types';
 import { firestore } from './firebase';
-import { migrate, nullBackend, seed, setData, type Backend } from './store';
-import { metaOf, syncDiff, type Meta } from './syncDiff';
+import { type Backend, migrate, nullBackend, seed, setData } from './store';
+import { type Meta, metaOf, syncDiff } from './syncDiff';
 
 /**
  * Firestore layout, one tree per user (see firestore.rules):
@@ -27,7 +27,7 @@ function refs(uid: string) {
 function run(ops: ((b: WriteBatch) => void)[]) {
   for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
     const batch = writeBatch(firestore());
-    ops.slice(i, i + BATCH_LIMIT).forEach((op) => op(batch));
+    for (const op of ops.slice(i, i + BATCH_LIMIT)) op(batch);
     // Resolves only once the server has it; the local cache is already updated.
     batch.commit().catch((e) => console.error('Sync failed', e));
   }

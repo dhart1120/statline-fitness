@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LogProps } from '../App';
+import { drafts, newId, store } from '../data/store';
+import { windowInfo } from '../data/useClock';
 import { chronological, computeBlockState, lastNote } from '../engine/block';
 import { blockDay } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
-import { lastPerformance, prescribe, type Prescription } from '../engine/strength';
+import { lastPerformance, type Prescription, prescribe } from '../engine/strength';
 import type { Entry, Exercise, PlannedExercise, Session } from '../engine/types';
-import { drafts, newId, store } from '../data/store';
-import { windowInfo } from '../data/useClock';
 import { Icon, RxTag, rankLabel, rxHint } from '../ui/components';
 import { fmtDate } from './Today';
 

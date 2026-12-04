@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Session } from '../engine/types';
 import { phase1Block } from './phase1';
-import { seed, setData, store, type AppData } from './store';
-import { syncDiff, type SyncDiff } from './syncDiff';
+import { type AppData, seed, setData, store } from './store';
+import { type SyncDiff, syncDiff } from './syncDiff';
 
 const START = '2026-12-07';
 const session = (id: string, extra: Partial<Session> = {}): Session => ({
@@ -47,7 +47,7 @@ describe('syncDiff', () => {
     expect(last().upserts).toEqual([]);
 
     store.updateBlock('phase-1', { name: 'Renamed' });
-    expect(last().meta?.blocks[0]!.name).toBe('Renamed');
+    expect(last().meta?.blocks[0]?.name).toBe('Renamed');
   });
 
   it('writes both the plans and the deleted sessions when a plan is deleted', () => {

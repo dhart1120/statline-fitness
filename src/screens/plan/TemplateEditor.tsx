@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppCtx } from '../../App';
-import type { Exercise, MovementPattern, PlannedExercise, Template } from '../../engine/types';
 import { newId, store } from '../../data/store';
+import type { Exercise, MovementPattern, PlannedExercise, Template } from '../../engine/types';
 import { NumStepper, PageHead, Toggle } from './fields';
 
 export const PATTERN_LABEL: Record<MovementPattern, string> = {
@@ -60,7 +60,9 @@ export function setSuperset(list: PlannedExercise[], i: number, on: boolean): Pl
   }
   // Dissolve singleton groups.
   const counts = new Map<number, number>();
-  out.forEach((x) => x.supersetGroup !== undefined && counts.set(x.supersetGroup, (counts.get(x.supersetGroup) ?? 0) + 1));
+  for (const x of out) {
+    if (x.supersetGroup !== undefined) counts.set(x.supersetGroup, (counts.get(x.supersetGroup) ?? 0) + 1);
+  }
   return out.map((x) => (x.supersetGroup !== undefined && counts.get(x.supersetGroup) === 1 ? { ...x, supersetGroup: undefined } : x));
 }
 

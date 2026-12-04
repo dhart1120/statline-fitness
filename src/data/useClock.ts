@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Clock } from '../engine/block';
 import { localDate, minutesOfDay, parseTime } from '../engine/dates';
-import type { Profile } from './store';
 import { testingTools } from '../flags';
+import type { Profile } from './store';
 
 /** Current local date/time, re-rendering every 30 s. Honors the testing override. */
 export function useClock(profile: Profile): Clock {

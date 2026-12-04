@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
-import { computeBlockState, currentStreak, exerciseHistory, lastCardioNote, lastNote, rankFor, ringFor, type DayResult } from './block';
+import { computeBlockState, currentStreak, type DayResult, exerciseHistory, lastCardioNote, lastNote, rankFor, ringFor } from './block';
 import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
@@ -122,7 +122,7 @@ describe('scoreEntry', () => {
 
   it('lets timed holds progress by seconds (5 s = one unit)', () => {
     const plank: PlannedExercise = { id: 'A6', exerciseId: 'plank', sets: 2, min: 30, max: 45 };
-    const p = ex['plank']!;
+    const p = ex.plank!;
     const rx = prescribe(plank, p, entry('plank', [{ seconds: 30 }, { seconds: 30 }]));
     expect(scoreEntry(plank, p, entry('plank', [{ seconds: 40 }, { seconds: 30 }]), rx)).toEqual({ score: 1, bonus: 0.5 });
   });

@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { addDays, localDate } from '../engine/dates';
 import { blockDay, endDate, scheduleOn, withScheduleChange } from '../engine/schedule';
 import type { Block, Exercise, Session } from '../engine/types';
-import { EXERCISES, phase1Block } from './phase1';
 import { cloudEnabled } from './firebase';
+import { EXERCISES, phase1Block } from './phase1';
 
 export interface Profile {
   name: string;
@@ -101,7 +101,9 @@ export const nullBackend: Backend = { persist: () => {} };
 let backend: Backend = cloudEnabled ? nullBackend : localBackend;
 let data: AppData = cloudEnabled ? seed() : load();
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
+const notify = () => {
+  for (const l of listeners) l();
+};
 
 function commit(next: AppData) {
   const prev = data;

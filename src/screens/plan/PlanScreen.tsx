@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { AppCtx } from '../../App';
+import { blockPhase, newId, store } from '../../data/store';
 import { addDays } from '../../engine/dates';
 import { scheduleOn } from '../../engine/schedule';
 import type { Block, SlotKind, Weekday } from '../../engine/types';
-import { blockPhase, newId, store } from '../../data/store';
-import { NumStepper, PageHead } from './fields';
-import { NewPlan, PlansList, StartPlan, BlockActions } from './Plans';
-import { TemplateEditor } from './TemplateEditor';
-import { StaminaEditor } from './StaminaEditor';
-import { ExerciseLibrary } from './ExerciseLibrary';
 import { fmtDate } from '../Today';
+import { ExerciseLibrary } from './ExerciseLibrary';
+import { NumStepper, PageHead } from './fields';
+import { BlockActions, NewPlan, PlansList, StartPlan } from './Plans';
+import { StaminaEditor } from './StaminaEditor';
+import { TemplateEditor } from './TemplateEditor';
 
 export type View =
   | { kind: 'plans' }

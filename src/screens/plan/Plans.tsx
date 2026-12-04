@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { AppCtx } from '../../App';
+import { blankBlock, PRESETS } from '../../data/presets';
+import { type BlockPhase, blockPhase, isRunning, newId, store } from '../../data/store';
 import { computeBlockState } from '../../engine/block';
 import { addDays, daysBetween } from '../../engine/dates';
 import { endDate } from '../../engine/schedule';
 import type { Block } from '../../engine/types';
-import { blockPhase, isRunning, newId, store, type BlockPhase } from '../../data/store';
-import { blankBlock, PRESETS } from '../../data/presets';
 import { rankLabel } from '../../ui/components';
 import { fmtDate } from '../Today';
 import { PageHead } from './fields';

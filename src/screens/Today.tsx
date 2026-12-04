@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { AppCtx } from '../App';
 import { APP_NAME } from '../appName';
+import { type WindowInfo, windowInfo } from '../data/useClock';
 import { chronological, computeBlockState, currentStreak, type DayResult, type StatState } from '../engine/block';
 import { weekdayOf } from '../engine/dates';
 import { blockDay, effortForWeek, endDate } from '../engine/schedule';
 import { prescriptionsFor } from '../engine/session';
 import type { PlannedExercise, Stat } from '../engine/types';
-import { windowInfo, type WindowInfo } from '../data/useClock';
 import { Icon, Ring, RxTag, rankLabel, rxText } from '../ui/components';
 
 const WD_LONG: Record<string, string> = { sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
@@ -224,7 +224,7 @@ function StatCard({
   const logged = isToday ? today.best?.session : undefined;
   const [showEdit, setShowEdit] = useState(false);
 
-  let status;
+  let status: ReactNode;
   if (done) {
     status = (
       <>

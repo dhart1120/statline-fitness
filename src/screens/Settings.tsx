@@ -1,7 +1,7 @@
 import type { AppCtx } from '../App';
-import { localDate } from '../engine/dates';
-import { store } from '../data/store';
 import { cloudEnabled, currentUser, signOut } from '../data/firebase';
+import { store } from '../data/store';
+import { localDate } from '../engine/dates';
 import { testingTools } from '../flags';
 
 export function SettingsScreen({ data, block }: AppCtx) {

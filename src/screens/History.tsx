@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import type { AppCtx, LogTarget } from '../App';
-import { chronological, computeBlockState, exerciseHistory, type DayResult, type StatState } from '../engine/block';
-import { scoreSession } from '../engine/session';
+import { store } from '../data/store';
+import { chronological, computeBlockState, type DayResult, exerciseHistory, type StatState } from '../engine/block';
+import { EXPECTED_XP, RANK_THRESHOLDS } from '../engine/constants';
 import { weekdayOf } from '../engine/dates';
 import { endDate } from '../engine/schedule';
-import { EXPECTED_XP, RANK_THRESHOLDS } from '../engine/constants';
-import { store } from '../data/store';
+import { scoreSession } from '../engine/session';
+import type { Block, Exercise, LoggedSet, MovementPattern, Session } from '../engine/types';
 import { Icon, rankLabel } from '../ui/components';
 import { PATTERN_LABEL } from './plan/TemplateEditor';
-import type { Block, Exercise, LoggedSet, MovementPattern, Session } from '../engine/types';
 import { fmtDate } from './Today';
 
 const STATUS_LABEL: Record<DayResult['status'], string> = {
@@ -394,6 +394,7 @@ function ExerciseList({ ctx, onOpen }: { ctx: AppCtx; onOpen: (id: string) => vo
     for (const e of s.entries) {
       if (e.skipped || !e.sets.some((x) => !x.warmup)) continue;
       const c = counts.get(e.exerciseId) ?? { n: 0, last: '' };
+      // biome-ignore lint/complexity/useMathMinMax: ISO date strings, not numbers
       counts.set(e.exerciseId, { n: c.n + 1, last: s.windowDate > c.last ? s.windowDate : c.last });
     }
   }

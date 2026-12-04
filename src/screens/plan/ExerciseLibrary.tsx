@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppCtx } from '../../App';
-import type { Equipment, Exercise, ExerciseType, MovementPattern } from '../../engine/types';
 import { newId, store } from '../../data/store';
+import type { Equipment, Exercise, ExerciseType, MovementPattern } from '../../engine/types';
 import { NumStepper, PageHead, Toggle } from './fields';
 import { PATTERN_LABEL } from './TemplateEditor';
 

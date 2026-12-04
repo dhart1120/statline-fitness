@@ -12,20 +12,24 @@ Workout tracker PWA with game-style ranks: daily workout windows, Strength and S
 
 React 19, TypeScript 7 (strict, `noUncheckedIndexedAccess`), Vite 8, vite-plugin-pwa, Vitest 5,
 Firebase 13 (Auth with Google, Firestore with offline cache, Hosting). Plain CSS in
-`src/styles.css`. No router, no state library, no CSS framework, no linter yet.
+`src/styles.css`. Biome for lint + format, Lefthook for the pre-commit hook. No router, no state
+library, no CSS framework.
 
 ## Commands
 
 - Dev server: `npm run dev` (http://localhost:5173; `.claude/launch.json` has it as `dev`)
 - Tests: `npm test`
 - Typecheck: `npm run typecheck`
+- Lint + format check: `npm run lint`; `npm run format` applies formatting, import sorting and
+  safe lint fixes
 - Build: `npm run build` (typecheck + production build to `dist/`)
 - Deploy: pushing to `main` deploys automatically once CI passes (Hosting + Firestore rules).
   `npm run deploy` deploys the same targets from a local machine; only run it when the user asks.
 
-Before calling a change done: `npm run typecheck` and `npm test` both pass. CI
-(`.github/workflows/ci.yml`) runs `npm ci`, `npm test` and `npm run build` on pushes to `main`
-and on pull requests, then deploys from `main`. So a push to `main` is a production release.
+Before calling a change done: `npm run typecheck`, `npm run lint` and `npm test` all pass. CI
+(`.github/workflows/ci.yml`) runs `npm ci`, `npm run lint`, `npm test` and `npm run build` on
+pushes to `main` and on pull requests, then deploys from `main`. So a push to `main` is a
+production release.
 
 ## Layout
 
@@ -43,6 +47,8 @@ and on pull requests, then deploys from `main`. So a push to `main` is a product
 
 ## Conventions
 
+- Formatting is Biome's (`biome.jsonc`: 2 spaces, single quotes, 120 columns); don't hand-format.
+  Silence a lint rule at one site with `// biome-ignore lint/<group>/<rule>: <reason>`.
 - Named exports for everything except `App`. Function components with hooks.
 - Read state with `useAppData()`; change it only through `store.*`. Never mutate `AppData`.
 - Keep derived values derived: XP, misses, ranks, streaks and prescriptions are recomputed
@@ -81,6 +87,10 @@ user-facing text.
   `staminaPlan` snapshots, schedule edits on a running plan apply from tomorrow via
   `scheduleChanges`, XP budgets are per week. Tests in "plan edits do not rewrite history"
   guard this.
+- **Pre-commit hook**: `npm install` installs it (the `prepare` script runs `lefthook install`). It
+  runs `biome check --write` on staged files and re-stages them; an unfixable lint error blocks the
+  commit. Biome's *unsafe* fixes (`--unsafe`) aren't type-aware: `useMathMinMax` once turned an ISO
+  date comparison into `Math.max`. Review them; the hook never applies them.
 - localStorage keys still use the old name (`fitness-rank:v1`, `fitness-rank:draft`). Keep them.
 - Firestore is initialized with `ignoreUndefinedProperties`, so `undefined` fields are dropped.
 - Testing tools (Settings → Testing, pretend date/time) appear only with
