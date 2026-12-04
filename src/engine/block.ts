@@ -23,10 +23,6 @@ export interface DayResult {
   /** Total XP change from this day's sessions. */
   xp: number;
   stats: Partial<Record<Stat, StatDayResult>>;
-  /** Legacy: the first scheduled session's base (0 on rest days). Being replaced by `stats`. */
-  base: number;
-  /** Legacy: the first scheduled session's best. Being replaced by `stats`. */
-  best?: { session: Session; result: SessionResult };
 }
 
 // Worst first: one miss makes the day missed; an unfinished session keeps it open.
@@ -117,14 +113,13 @@ export function computeBlockState(
   };
 
   const days = allDays.map((day): DayResult => {
-    if (day.stats.length === 0) return { day, status: 'rest', xp: 0, stats: {}, base: 0 };
+    if (day.stats.length === 0) return { day, status: 'rest', xp: 0, stats: {} };
     const stats: DayResult['stats'] = {};
     for (const stat of day.stats) stats[stat] = scoreStat(day, stat);
     const results = day.stats.map((s) => stats[s]!);
     const worst = results.reduce((a, b) => (SEVERITY[b.status] < SEVERITY[a.status] ? b : a));
-    const first = results[0]!;
     const xpSum = results.reduce((sum, r) => sum + r.xp, 0);
-    return { day, status: worst.status, xp: xpSum, stats, base: first.base, best: first.best };
+    return { day, status: worst.status, xp: xpSum, stats };
   });
 
   // Base for sessions logged today (used by the loggers' live preview).

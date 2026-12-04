@@ -28,7 +28,7 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
   // Only a new session for today is held to the window; back-filled days count as logged on time.
   const outsideWindow = existing ? !!existing.outsideWindow : today && win.state !== 'open';
-  const base = state.days.find((d) => d.day.date === date)?.base ?? state.stamina.base;
+  const base = state.days.find((d) => d.day.date === date)?.stats.stamina?.base ?? state.stamina.base;
 
   const session: Session = useMemo(
     () => ({

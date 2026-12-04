@@ -1,6 +1,6 @@
 import { EXPECTED_XP } from './constants';
 import { addDays, daysBetween, weekdayOf } from './dates';
-import type { Block, SlotKind, StaminaDay, Stat, Template, Weekday } from './types';
+import type { Block, StaminaDay, Stat, Template, Weekday } from './types';
 
 export interface BlockDay {
   date: string;
@@ -9,8 +9,6 @@ export interface BlockDay {
   /** 0-based week within the block. */
   week: number;
   weekday: Weekday;
-  /** Legacy single kind; being replaced by `stats`. */
-  kind: SlotKind;
   /** Stats with a session scheduled this day, in display order (empty on a rest day). */
   stats: Stat[];
   /** The strength workout, when strength is scheduled. */
@@ -19,7 +17,7 @@ export interface BlockDay {
   stamina?: StaminaDay;
 }
 
-/** Every calendar day of the block, with its slot kind and assigned template. */
+/** Every calendar day of the block, with the stats scheduled on it and their workouts. */
 export function blockDays(block: Block): BlockDay[] {
   const days: BlockDay[] = [];
   let strengthCount = 0;
@@ -33,7 +31,6 @@ export function blockDays(block: Block): BlockDay[] {
       index: i,
       week: Math.floor(i / 7),
       weekday,
-      kind,
       stats: kind === 'rest' ? [] : [kind],
     };
     if (kind === 'strength' && rotation.length > 0) {

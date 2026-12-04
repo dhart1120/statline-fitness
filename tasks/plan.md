@@ -66,7 +66,7 @@ Full tasks with acceptance criteria are in [todo.md](todo.md).
 
 ### Commit 1: Engine handles days with several sessions
 - [x] Task 1: Per-stat day results in the engine
-- [ ] Task 2: Screens read per-stat results; remove `kind`; streak copy; SPEC §5
+- [x] Task 2: Screens read per-stat results; remove `kind`; streak copy; SPEC §5
 
 ### Checkpoint 1
 - [ ] Every pre-existing XP / tier / miss / rank assertion is unchanged; full check suite green

@@ -512,16 +512,20 @@ select {
   font-size: 12px;
   position: relative;
 }
+.day .dots {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
 .day .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  margin-top: 4px;
 }
-.day.k-strength .dot {
+.day .dot.d-strength {
   background: var(--strength);
 }
-.day.k-stamina .dot {
+.day .dot.d-stamina {
   background: var(--stamina);
 }
 .day.k-rest {
@@ -536,6 +540,10 @@ select {
   background: var(--stamina);
   color: #111;
 }
+.day.s-full.k-mixed {
+  background: linear-gradient(135deg, var(--strength) 50%, var(--stamina) 50%);
+  color: #111;
+}
 .day.s-full .dot {
   background: #111;
 }
@@ -546,7 +554,7 @@ select {
   background: #3a1f22;
   color: var(--bad);
 }
-.day.s-missed .dot {
+.day .dot.ds-missed {
   background: var(--bad);
 }
 .day.today .num {

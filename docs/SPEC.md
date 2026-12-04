@@ -49,7 +49,7 @@ progress** (e.g. DB bench 35 → 55 lb), and **unlocks/achievements**.
 | **Session** | One logged workout inside a window. |
 | **Entry** | One exercise within a session (with its sets). |
 | **Expected XP** | XP for full credit on every scheduled session of a stat, excluding bonuses. Fixed at **1000 per stat per plan**. |
-| **Base XP** | That week's share of expected XP (1000 ÷ weeks) ÷ that week's scheduled sessions for the stat. |
+| **Base XP** | That week's share of expected XP (1000 ÷ weeks) ÷ that week's scheduled sessions for the stat (§5.9). |
 
 ---
 
@@ -202,6 +202,22 @@ progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
 | `MISS_PENALTY_FRACTION` | 1.0 (× base) |
 | `DEFAULT_WINDOW` | 04:00–23:59 local |
 
+### 5.9 Days, sessions and weekly budgets
+
+- **A day can schedule one session per stat** (e.g. a lift and a cardio session). Each is scored on
+  its own, exactly as above: its own window credit, tier, bonus and miss.
+- **Base XP counts sessions.** Each week gets `EXPECTED_XP / weeks` per stat, split across that
+  week's scheduled sessions of the stat. Session values can differ between weeks (e.g. a week with
+  5 lifts vs one with 6); perfect attendance still totals 1000.
+- **Why weekly, not one budget for the whole plan:** with `1000 / total sessions`, a schedule edit
+  to a future week would change what already-logged sessions earned, so past XP and ranks would
+  move. A weekly budget confines an edit's effect to the week it lands in (principle 6).
+- **Day status** is `rest` when nothing is scheduled, otherwise the worst of the day's sessions:
+  missed → open/upcoming → partial → full.
+- **Streak** counts planned days on which every session got credit (Full or Partial). A day with any
+  miss breaks it; today, while its window is open, neither counts nor breaks it; rest days are
+  skipped.
+
 ---
 
 ## 6. Changes & swaps
@@ -214,7 +230,7 @@ progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
 | **Skip an exercise** | Scores 0 in the session average. |
 | **Off-plan workout** in a scheduled window | Counts as the session: Full tier with base XP only (`B = 0`) if completed, so the window is saved but staying on plan pays more. |
 | **Workout on a rest day** | Logged for history, 0 XP, no penalty. |
-| **Multiple sessions in one window** | Only the best-scoring one counts. |
+| **Multiple sessions of one stat in one window** | Only the best-scoring one counts. |
 | **End plan early** | Ranks are recorded as-is in history; next plan starts at 1/4. |
 | **Edit a past session** | Allowed; XP/ranks are recomputed from the ledger. |
 

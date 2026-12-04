@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { AppCtx, LogTarget } from '../App';
 import { store } from '../data/store';
 import { chronological, computeBlockState, type DayResult, exerciseHistory, type StatState } from '../engine/block';
@@ -247,7 +247,7 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
             return (
               <button
                 key={date}
-                className={`day k-${c.day.kind} s-${c.status} ${isToday ? 'today' : ''}`}
+                className={`day k-${dayKind(c)} s-${c.status} ${isToday ? 'today' : ''}`}
                 aria-label={isToday ? `Today, ${fmtDate(date)}` : fmtDate(date)}
                 onClick={() => {
                   setSelected({ date, blockId: hit.block.id });
@@ -255,7 +255,13 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
                 }}
               >
                 {num}
-                {c.day.kind !== 'rest' && <span className="dot" />}
+                {c.day.stats.length > 0 && (
+                  <span className="dots">
+                    {c.day.stats.map((stat) => (
+                      <span key={stat} className={`dot d-${stat} ds-${c.stats[stat]?.status}`} />
+                    ))}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -332,11 +338,11 @@ function DayDetail({
   onClose: () => void;
 }) {
   const { data, exercises, clock } = ctx;
-  const stat = d.day.kind === 'rest' ? undefined : d.day.kind;
   const sorted = [...data.sessions].sort(chronological);
-  const sessions = sorted.filter((s) => s.blockId === block.id && s.windowDate === d.day.date && s.stat === stat);
-  const canLog = stat && d.day.date <= clock.today;
-  const title = d.day.kind === 'rest' ? 'Rest' : d.day.kind === 'strength' ? d.day.template?.name : 'Cardio';
+  const title =
+    d.day.stats.length === 0
+      ? 'Rest'
+      : d.day.stats.map((stat) => (stat === 'strength' ? d.day.template?.name : 'Cardio')).join(' + ');
 
   return (
     <>
@@ -364,32 +370,64 @@ function DayDetail({
         )}
       </div>
 
-      {sessions.map((session) => {
-        const result = scoreSession(session, d.day, d.base, exercises, sorted.slice(0, sorted.indexOf(session)));
+      {d.day.stats.map((stat) => {
+        const r = d.stats[stat];
+        const sessions = sorted.filter((s) => s.blockId === block.id && s.windowDate === d.day.date && s.stat === stat);
         return (
-          <SessionCard
-            key={session.id}
-            session={session}
-            score={`${Math.round(result.score * 100)}% · ${result.tier === 'none' ? 'no credit' : `+${Math.round(result.xp)} XP`}`}
-            counted={d.best?.session.id === session.id && (d.status === 'full' || d.status === 'partial')}
-            exercises={exercises}
-            onEdit={() => onLog({ stat: session.stat, blockId: block.id, date: d.day.date, sessionId: session.id })}
-            onDelete={() => {
-              if (confirm('Delete this session? XP will be recalculated.')) store.deleteSession(session.id);
-            }}
-          />
+          <Fragment key={stat}>
+            {d.day.stats.length > 1 && (
+              <div className="section-label">
+                {stat === 'strength' ? d.day.template?.name : 'Cardio'} · {r ? STATUS_LABEL[r.status] : ''}
+              </div>
+            )}
+            {sessions.map((session) => {
+              const result = scoreSession(
+                session,
+                d.day,
+                r?.base ?? 0,
+                exercises,
+                sorted.slice(0, sorted.indexOf(session)),
+              );
+              return (
+                <SessionCard
+                  key={session.id}
+                  session={session}
+                  score={`${Math.round(result.score * 100)}% · ${result.tier === 'none' ? 'no credit' : `+${Math.round(result.xp)} XP`}`}
+                  counted={r?.best?.session.id === session.id && (r.status === 'full' || r.status === 'partial')}
+                  exercises={exercises}
+                  onEdit={() =>
+                    onLog({ stat: session.stat, blockId: block.id, date: d.day.date, sessionId: session.id })
+                  }
+                  onDelete={() => {
+                    if (confirm('Delete this session? XP will be recalculated.')) store.deleteSession(session.id);
+                  }}
+                />
+              );
+            })}
+            {d.day.date <= clock.today && sessions.length === 0 && (
+              <button
+                className={`btn block ${stat}`}
+                onClick={() => onLog({ stat, blockId: block.id, date: d.day.date })}
+              >
+                Log {stat === 'strength' ? 'workout' : 'cardio'}
+              </button>
+            )}
+          </Fragment>
         );
       })}
 
-      {canLog && sessions.length === 0 && (
-        <button className={`btn block ${stat}`} onClick={() => onLog({ stat, blockId: block.id, date: d.day.date })}>
-          Log {stat === 'strength' ? 'workout' : 'cardio'}
-        </button>
+      {d.day.stats.length === 0 && <p className="note">Nothing scheduled.</p>}
+      {d.day.stats.length > 0 && d.day.date > clock.today && (
+        <p className="note">Not logged yet — this day hasn’t come.</p>
       )}
-      {d.day.kind === 'rest' && <p className="note">Nothing scheduled.</p>}
-      {stat && d.day.date > clock.today && <p className="note">Not logged yet — this day hasn’t come.</p>}
     </>
   );
+}
+
+/** Calendar cell kind: the one stat scheduled, `mixed` for several, `rest` for none. */
+function dayKind(d: DayResult): string {
+  if (d.day.stats.length === 0) return 'rest';
+  return d.day.stats.length === 1 ? d.day.stats[0]! : 'mixed';
 }
 
 function SessionCard({

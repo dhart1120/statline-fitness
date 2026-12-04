@@ -149,7 +149,7 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
   });
 
   const session = toSession();
-  const preview = scoreSession(session, day, dayState?.base ?? state.strength.base, exercises, prior);
+  const preview = scoreSession(session, day, dayState?.stats.strength?.base ?? state.strength.base, exercises, prior);
 
   const finish = () => {
     store.saveSession(session);

@@ -33,7 +33,7 @@ const entry = (exerciseId: string, s: Entry['sets'], extra: Partial<Entry> = {})
 describe('schedule', () => {
   it('rotates templates A/B/A then B/A/B across Mon/Wed/Fri', () => {
     const lifts = blockDays(block)
-      .filter((d) => d.kind === 'strength')
+      .filter((d) => d.stats.includes('strength'))
       .slice(0, 6);
     expect(lifts.map((d) => d.template?.id)).toEqual(['A', 'B', 'A', 'B', 'A', 'B']);
     expect(lifts.map((d) => d.weekday)).toEqual(['mon', 'wed', 'fri', 'mon', 'wed', 'fri']);
@@ -252,8 +252,8 @@ describe('computeBlockState', () => {
     const state = computeBlockState(block, [full(mon, 0), full(fri, 1)], ex, { today: fri, minutes: 600 });
     const monDay = state.days[0]!;
     const friDay = state.days[4]!;
-    expect(monDay.best!.result.bonus).toBe(0); // calibration
-    expect(friDay.best!.result.bonus).toBeGreaterThan(0); // +1 rep per set on loaded lifts
+    expect(monDay.stats.strength!.best!.result.bonus).toBe(0); // calibration
+    expect(friDay.stats.strength!.best!.result.bonus).toBeGreaterThan(0); // +1 rep per set on loaded lifts
     expect(friDay.xp).toBeGreaterThan(monDay.xp);
   });
 });
@@ -266,8 +266,8 @@ describe('plan edits do not rewrite history', () => {
     const slots = { ...block.slots, tue: 'rest' as const };
     const edited = withScheduleChange(block, slots, block.rotation, addDays(START, 7));
     const days = blockDays(edited);
-    expect(days[1]!.kind).toBe('stamina'); // week 1 Tuesday unchanged
-    expect(days[8]!.kind).toBe('rest'); // week 2 Tuesday changed
+    expect(days[1]!.stats).toEqual(['stamina']); // week 1 Tuesday unchanged
+    expect(days[8]!.stats).toEqual([]); // week 2 Tuesday changed
   });
 
   it('replaces the base schedule when the change starts on or before day 0', () => {
@@ -280,7 +280,7 @@ describe('plan edits do not rewrite history', () => {
   it('keeps rotating templates across a rotation change', () => {
     const edited = withScheduleChange(block, block.slots, ['B'], addDays(START, 7));
     const lifts = blockDays(edited)
-      .filter((d) => d.kind === 'strength')
+      .filter((d) => d.stats.includes('strength'))
       .slice(0, 6);
     expect(lifts.map((d) => d.template?.id)).toEqual(['A', 'B', 'A', 'B', 'B', 'B']);
   });
@@ -331,7 +331,7 @@ describe('plan edits do not rewrite history', () => {
       templates: { ...block.templates, A: { ...dayA, exercises: [...dayA.exercises, extra] } },
     };
     const state = computeBlockState(edited, [session], ex, { today: START, minutes: 600 });
-    expect(state.days[0]!.best!.result.score).toBe(1);
+    expect(state.days[0]!.stats.strength!.best!.result.score).toBe(1);
   });
 });
 
@@ -346,7 +346,7 @@ describe('weekly XP budgets', () => {
     const edited = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 7));
     const days = blockDays(edited);
     const total = days
-      .filter((d) => d.kind === 'strength')
+      .filter((d) => d.stats.includes('strength'))
       .reduce((sum, d) => sum + baseXp(edited, 'strength', d.week, days), 0);
     expect(total).toBeCloseTo(1000);
   });
@@ -392,7 +392,7 @@ describe('multiple blocks', () => {
       today: '2027-01-18',
       minutes: 600,
     });
-    const entries = state.days[0]!.best!.result.entries!;
+    const entries = state.days[0]!.stats.strength!.best!.result.entries!;
     expect(entries[0]!.rx).toMatchObject({ kind: 'jump', load: 50 }); // not calibration
   });
 
@@ -550,7 +550,8 @@ describe('streak', () => {
     date: string,
     status: DayResult['status'],
     kind: 'strength' | 'stamina' | 'rest' = 'strength',
-  ): DayResult => ({ day: { date, kind }, status, xp: 0, base: 0 }) as unknown as DayResult;
+  ): DayResult =>
+    ({ day: { date, stats: kind === 'rest' ? [] : [kind] }, status, xp: 0, stats: {} }) as unknown as DayResult;
 
   it('counts credited workouts back from today, skipping rest days and an open today', () => {
     const days = [

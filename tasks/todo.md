@@ -28,7 +28,7 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
   - Files: `src/engine/schedule.ts`, `src/engine/block.ts`, `src/engine/session.ts`,
     `src/engine/engine.test.ts`
 
-- [ ] Task 2: Screens read per-stat results; remove `kind`
+- [x] Task 2: Screens read per-stat results; remove `kind`
   - Acceptance:
     - `kind` and the `DayResult` shims are gone.
     - Today:
