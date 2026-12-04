@@ -1,8 +1,12 @@
 import { type ReactNode, useState } from 'react';
 import { Icon } from '../../ui/components';
 
-/** Compact − value + control for small integers. */
+/**
+ * Compact − value + control for small integers. `label` names the −/+ buttons; it also names the
+ * input unless `id` is given, in which case a visible `<label htmlFor={id}>` names it.
+ */
 export function NumStepper({
+  id,
   value,
   onChange,
   min = 0,
@@ -11,6 +15,7 @@ export function NumStepper({
   suffix,
   label,
 }: {
+  id?: string;
   value: number;
   onChange: (v: number) => void;
   min?: number;
@@ -21,14 +26,15 @@ export function NumStepper({
 }) {
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
   return (
-    <div className="num-stepper" aria-label={label}>
+    <fieldset className="num-stepper" aria-label={label}>
       <button type="button" onClick={() => onChange(clamp(value - step))} aria-label={`Decrease ${label}`}>
         −
       </button>
       <input
+        id={id}
         inputMode="numeric"
         value={value}
-        aria-label={label}
+        aria-label={id ? undefined : label}
         onChange={(e) => {
           const n = Number(e.target.value.replace(/\D/g, ''));
           if (!Number.isNaN(n)) onChange(clamp(n));
@@ -38,7 +44,7 @@ export function NumStepper({
       <button type="button" onClick={() => onChange(clamp(value + step))} aria-label={`Increase ${label}`}>
         +
       </button>
-    </div>
+    </fieldset>
   );
 }
 
@@ -100,9 +106,21 @@ export function StringList({
   );
 }
 
-export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+/** On/off switch. With `id`, a visible `<label htmlFor={id}>` names it; `label` is the fallback name. */
+export function Toggle({
+  id,
+  on,
+  onChange,
+  label,
+}: {
+  id?: string;
+  on: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
+      id={id}
       type="button"
       className={`toggle ${on ? 'on' : ''}`}
       role="switch"

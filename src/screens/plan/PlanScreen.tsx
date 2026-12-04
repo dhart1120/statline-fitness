@@ -226,17 +226,17 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
       <div className="section-label">Length &amp; effort</div>
       <div className="card">
         <div className="form-row">
-          <label>Length</label>
-          <NumStepper label="Weeks" value={weeks} min={1} max={16} onChange={setWeeks} suffix="wk" />
+          <label htmlFor="planweeks">Length</label>
+          <NumStepper id="planweeks" label="Weeks" value={weeks} min={1} max={16} onChange={setWeeks} suffix="wk" />
         </div>
         <div className="form-row stacked">
-          <label>
+          <span id="rirlabel" className="label">
             Reps in reserve
             <small className="note" style={{ display: 'block' }}>
               Target effort by week
             </small>
-          </label>
-          <div className="rir-grid">
+          </span>
+          <fieldset className="rir-grid" aria-labelledby="rirlabel">
             {block.weeklyEffort.slice(0, weeks).map((r, i) => (
               <label key={i} className="rir">
                 <span>W{i + 1}</span>
@@ -251,7 +251,7 @@ function Overview({ block, clock, go, onBack, ...rest }: AppCtx & { go: (v: View
                 />
               </label>
             ))}
-          </div>
+          </fieldset>
         </div>
       </div>
     </>

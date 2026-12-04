@@ -237,11 +237,8 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
             const num = <span className="num">{Number(date.slice(8))}</span>;
             if (!hit) {
               return (
-                <div
-                  key={date}
-                  className={`day none ${isToday ? 'today' : ''}`}
-                  aria-label={isToday ? 'Today' : undefined}
-                >
+                <div key={date} className={`day none ${isToday ? 'today' : ''}`}>
+                  {isToday && <span className="sr">Today, </span>}
                   {num}
                 </div>
               );

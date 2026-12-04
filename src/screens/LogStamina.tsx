@@ -150,16 +150,18 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
             <div className="section-label">Also today — required for full credit</div>
             <div className="card">
               {plan.checklist.map((c) => (
-                <div
+                <button
+                  type="button"
                   key={c}
                   className={`check-item ${checks[c] ? 'on' : ''}`}
-                  role="checkbox"
-                  aria-checked={!!checks[c]}
+                  aria-pressed={!!checks[c]}
                   onClick={() => setChecks((x) => ({ ...x, [c]: !x[c] }))}
                 >
-                  <div className="box">{checks[c] && Icon.check(16)}</div>
+                  <span className="box" aria-hidden="true">
+                    {checks[c] && Icon.check(16)}
+                  </span>
                   {c}
-                </div>
+                </button>
               ))}
             </div>
           </>

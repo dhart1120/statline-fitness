@@ -47,6 +47,13 @@ select {
 button {
   cursor: pointer;
 }
+/* Used only to group controls for assistive tech; no visual box. */
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
 
 .app {
   max-width: 480px;
@@ -441,8 +448,12 @@ select {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 12px 0;
+  background: none;
+  border: 0;
   border-top: 1px solid var(--line);
+  text-align: left;
 }
 .check-item:first-child {
   border-top: 0;
@@ -617,7 +628,8 @@ select {
 .form-row:first-child {
   border-top: 0;
 }
-.form-row label {
+.form-row label,
+.form-row .label {
   font-size: 15px;
 }
 .form-row input {

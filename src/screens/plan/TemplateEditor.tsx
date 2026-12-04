@@ -197,23 +197,31 @@ export function TemplateEditor({
             {isOpen && (
               <>
                 <div className="form-row">
-                  <label>Exercise</label>
+                  <label htmlFor={`${p.id}-exercise`}>Exercise</label>
                   <select
+                    id={`${p.id}-exercise`}
                     value={p.exerciseId}
                     onChange={(e) => patch(p.id, { exerciseId: e.target.value, alternatives: [] })}
-                    aria-label="Exercise"
                   >
                     <ExerciseOptions exercises={library} />
                   </select>
                 </div>
 
                 <div className="form-row">
-                  <label>Sets</label>
-                  <NumStepper label="Sets" value={p.sets} min={1} max={10} onChange={(v) => patch(p.id, { sets: v })} />
+                  <label htmlFor={`${p.id}-sets`}>Sets</label>
+                  <NumStepper
+                    id={`${p.id}-sets`}
+                    label="Sets"
+                    value={p.sets}
+                    min={1}
+                    max={10}
+                    onChange={(v) => patch(p.id, { sets: v })}
+                  />
                 </div>
                 <div className="form-row">
-                  <label>{timed ? 'Seconds' : 'Reps'} — low</label>
+                  <label htmlFor={`${p.id}-min`}>{timed ? 'Seconds' : 'Reps'} — low</label>
                   <NumStepper
+                    id={`${p.id}-min`}
                     label="Range low"
                     value={p.min}
                     min={1}
@@ -223,8 +231,9 @@ export function TemplateEditor({
                   />
                 </div>
                 <div className="form-row">
-                  <label>{timed ? 'Seconds' : 'Reps'} — high</label>
+                  <label htmlFor={`${p.id}-max`}>{timed ? 'Seconds' : 'Reps'} — high</label>
                   <NumStepper
+                    id={`${p.id}-max`}
                     label="Range high"
                     value={p.max}
                     min={1}
@@ -234,13 +243,19 @@ export function TemplateEditor({
                   />
                 </div>
                 <div className="form-row">
-                  <label>Ramp-up sets prompt</label>
-                  <Toggle label="Ramp-up" on={!!p.rampUp} onChange={(v) => patch(p.id, { rampUp: v || undefined })} />
+                  <label htmlFor={`${p.id}-rampup`}>Ramp-up sets prompt</label>
+                  <Toggle
+                    id={`${p.id}-rampup`}
+                    label="Ramp-up"
+                    on={!!p.rampUp}
+                    onChange={(v) => patch(p.id, { rampUp: v || undefined })}
+                  />
                 </div>
                 {nextInGroup && (
                   <div className="form-row">
-                    <label>Superset with next</label>
+                    <label htmlFor={`${p.id}-superset`}>Superset with next</label>
                     <Toggle
+                      id={`${p.id}-superset`}
                       label="Superset with next"
                       on={supersetWithNext}
                       onChange={(v) => setExercises(setSuperset(template.exercises, i, v))}

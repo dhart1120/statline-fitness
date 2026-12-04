@@ -35,13 +35,7 @@
         // The app has no <form>, so a button's default type="submit" never submits anything.
         "useButtonType": "off",
         // Icons are decorative and sit next to text or inside buttons with an aria-label.
-        "noSvgWithoutTitle": "off",
-        // Existing violations, left for an accessibility pass; turn these back on with it.
-        "noLabelWithoutControl": "off",
-        "useAriaPropsSupportedByRole": "off",
-        "useFocusableInteractive": "off",
-        "useKeyWithClickEvents": "off",
-        "useSemanticElements": "off"
+        "noSvgWithoutTitle": "off"
       }
     }
   },

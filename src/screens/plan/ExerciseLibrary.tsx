@@ -169,8 +169,13 @@ function ExerciseForm({
         </div>
         {ex.type === 'weighted_reps' && ex.equipment === 'dumbbell' && (
           <div className="form-row">
-            <label>Weight is per hand</label>
-            <Toggle label="Per hand" on={!!ex.perHand} onChange={(v) => set({ perHand: v || undefined })} />
+            <label htmlFor="experhand">Weight is per hand</label>
+            <Toggle
+              id="experhand"
+              label="Per hand"
+              on={!!ex.perHand}
+              onChange={(v) => set({ perHand: v || undefined })}
+            />
           </div>
         )}
         {ex.type === 'weighted_reps' && (
@@ -192,8 +197,9 @@ function ExerciseForm({
         )}
         {ex.type === 'timed_hold' && (
           <div className="form-row">
-            <label>Progress step</label>
+            <label htmlFor="exstep">Progress step</label>
             <NumStepper
+              id="exstep"
               label="Seconds per step"
               value={ex.increment}
               min={1}
