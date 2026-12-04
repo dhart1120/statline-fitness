@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { MAX_RANK } from '../engine/constants';
 import type { Prescription } from '../engine/strength';
-import type { Exercise, PlannedExercise } from '../engine/types';
+import type { Exercise, LoggedSet, PlannedExercise } from '../engine/types';
 
 const P = {
   fill: 'none',
@@ -75,14 +75,19 @@ export const Icon = {
   ),
 };
 
-/** Progress ring: dim track, colored arc, icon in the middle. */
+/**
+ * Progress ring: dim track, colored arc, icon in the middle. `expected` (0–1) draws a muted arc
+ * up to where the ring would be after today's session.
+ */
 export function Ring({
   progress,
+  expected,
   color,
   size = 84,
   children,
 }: {
   progress: number;
+  expected?: number;
   color: string;
   size?: number;
   children?: ReactNode;
@@ -91,10 +96,24 @@ export function Ring({
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(1, progress));
+  const e = Math.max(p, Math.min(1, expected ?? 0));
   return (
     <div className="ring" style={{ width: size, height: size, position: 'relative' }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#2a2a33" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          className={e > p ? 'ring-expected' : undefined}
+          opacity={e > p ? undefined : 0}
+          strokeDasharray={`${c * e} ${c}`}
+          style={{ transition: 'stroke-dasharray .6s ease' }}
+        />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -121,33 +140,34 @@ export function unit(exercise: Exercise) {
   return exercise.type === 'timed_hold' ? 's' : 'reps';
 }
 
-/** "3 × 10 @ 190 lb" style summary of a prescription. */
-export function rxText(planned: PlannedExercise, exercise: Exercise, rx: Prescription | undefined): string {
+/** The plan's sets and rep range, e.g. "3 × 10–12" or "2 × 30–45s". */
+export function rangeText(planned: PlannedExercise, exercise: Exercise): string {
   const range = `${planned.min}${planned.max !== planned.min ? `–${planned.max}` : ''}${exercise.type === 'timed_hold' ? 's' : ''}`;
-  if (!rx || rx.kind === 'calibration') return `${planned.sets} × ${range}`;
-  const u = exercise.type === 'timed_hold' ? 's' : '';
-  const load = rx.load !== undefined ? ` @ ${rx.load} lb${exercise.perHand ? ' ea' : ''}` : '';
-  // Weight-up days: show what you did last time; you choose the new weight.
-  if (rx.kind === 'jump') return `Last ${repsText(rx.last ?? rx.targets)}${u}${load}`;
-  return `${repsText(rx.targets)}${u}${load}`;
+  return `${planned.sets} × ${range}`;
 }
 
-function repsText(values: number[]): string {
-  const same = values.every((t) => t === values[0]);
-  return same ? `${values.length} × ${values[0]}` : values.join('/');
+/** One logged set, as in exercise history: "12 @ 190 lb", "45s", "8 @ 50 lb (fail)". */
+export function fmtSet(ex: Exercise | undefined, s: LoggedSet): string {
+  const v =
+    ex?.type === 'timed_hold' || s.seconds !== undefined
+      ? `${s.seconds ?? 0}s`
+      : `${s.reps ?? 0}${s.load ? ` @ ${s.load} lb` : ''}`;
+  return s.failed ? `${v} (fail)` : v;
 }
 
-/** Guidance under the exercise name in the logger. */
-export function rxHint(planned: PlannedExercise, exercise: Exercise, rx: Prescription): string {
+/** Guidance under the exercise name in the logger, one string per line. */
+export function rxHint(planned: PlannedExercise, exercise: Exercise, rx: Prescription): string[] {
   const loaded = exercise.type === 'weighted_reps';
+  // Last time's weights and per-set targets are the placeholders, so the line shows the plan's range.
+  const range = rangeText(planned, exercise);
   if (rx.kind === 'calibration') {
-    return `Target ${rxText(planned, exercise, rx)}${loaded ? ' — pick a weight that leaves reps in the tank' : ''}`;
+    return [`Target ${range}${loaded ? ' — pick a weight that leaves reps in the tank' : ''}`];
   }
   if (rx.kind === 'jump') {
-    return `${rxText(planned, exercise, rx)}. You topped the range — go heavier and aim for ${planned.min}+ reps.`;
+    return [`Target ${range}`, `You topped the range — go heavier and aim for ${planned.min}+ reps.`];
   }
-  if (rx.atMax) return `Target ${rxText(planned, exercise, rx)} — at max load, add reps.`;
-  return `Target ${rxText(planned, exercise, rx)} — match or beat it.`;
+  if (rx.atMax) return [`Target ${range} — at max load, add reps.`];
+  return [`Target ${range} — match or beat it.`];
 }
 
 export function RxTag({ rx }: { rx: Prescription | undefined }) {

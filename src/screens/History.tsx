@@ -7,7 +7,7 @@ import { weekdayOf } from '../engine/dates';
 import { endDate } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
 import type { Block, Exercise, LoggedSet, MovementPattern, Session } from '../engine/types';
-import { Icon, rankLabel } from '../ui/components';
+import { fmtSet, Icon, rankLabel } from '../ui/components';
 import { PATTERN_LABEL } from './plan/TemplateEditor';
 import { fmtDate } from './Today';
 
@@ -283,10 +283,6 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
             <i style={{ background: '#3a1f22' }} />
             Missed
           </span>
-          <span>
-            <i className="legend-today" />
-            Today
-          </span>
         </div>
       </div>
     </>
@@ -313,15 +309,6 @@ function XpTrack({ label, color, s }: { label: string; color: string; s: StatSta
       </div>
     </div>
   );
-}
-
-/** One logged set as text, e.g. "8 @ 50 (fail)". */
-export function fmtSet(ex: Exercise | undefined, s: LoggedSet): string {
-  const v =
-    ex?.type === 'timed_hold' || s.seconds !== undefined
-      ? `${s.seconds ?? 0}s`
-      : `${s.reps ?? 0}${s.load ? ` @ ${s.load}` : ''}`;
-  return s.failed ? `${v} (fail)` : v;
 }
 
 function DayDetail({

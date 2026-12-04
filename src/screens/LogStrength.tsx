@@ -15,6 +15,8 @@ interface DraftSet {
   value: string;
   warmup?: boolean;
   failed?: boolean;
+  /** Loaded from a saved workout: no placeholder weight, so a blank weight stays blank. */
+  saved?: boolean;
 }
 interface DraftEntry {
   exerciseId: string;
@@ -42,6 +44,7 @@ function toDraftEntry(e: Entry): DraftEntry {
       value: (s.reps ?? s.seconds)?.toString() ?? '',
       warmup: s.warmup,
       failed: s.failed,
+      saved: true,
     })),
   };
 }
@@ -63,18 +66,39 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
   const dayState = state.days.find((d) => d.day.date === date);
 
   const onPlan = (p: PlannedExercise) => [p.exerciseId, ...(p.alternatives ?? [])];
+  // Prescriptions only change with history, but are read several times per keystroke: cache them.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the deps reset the cache when history changes
+  const rxCache = useMemo(() => new Map<string, Prescription>(), [prior, exercises]);
   const rxFor = (p: PlannedExercise, exerciseId: string): Prescription => {
-    const ex = exercises[exerciseId]!;
-    return onPlan(p).includes(exerciseId) ? prescribe(p, ex, lastPerformance(exerciseId, prior)) : prescribe(p, ex);
+    const key = `${p.id}|${exerciseId}`;
+    let rx = rxCache.get(key);
+    if (!rx) {
+      const ex = exercises[exerciseId]!;
+      rx = onPlan(p).includes(exerciseId) ? prescribe(p, ex, lastPerformance(exerciseId, prior)) : prescribe(p, ex);
+      rxCache.set(key, rx);
+    }
+    return rx;
   };
-  const freshEntry = (p: PlannedExercise, exerciseId: string): DraftEntry => {
+  /**
+   * Placeholder weight for each draft set: the same working set's weight last time, else the
+   * first set's. Warm-ups and sets from a saved workout have none. A set saved with an empty
+   * weight gets this one.
+   */
+  const defaultLoads = (p: PlannedExercise, exerciseId: string, sets: DraftSet[]): (number | undefined)[] => {
     const rx = rxFor(p, exerciseId);
-    return {
-      exerciseId,
-      skipped: false,
-      sets: Array.from({ length: p.sets }, () => ({ load: rx.load?.toString() ?? '', value: '' })),
-    };
+    let work = 0;
+    return sets.map((s) => {
+      if (s.warmup) return undefined;
+      const load = rx.loads?.[work++] ?? rx.load;
+      return s.saved ? undefined : load;
+    });
   };
+  // Weights start empty and show defaultLoads as placeholders, like the reps.
+  const freshEntry = (p: PlannedExercise, exerciseId: string): DraftEntry => ({
+    exerciseId,
+    skipped: false,
+    sets: Array.from({ length: p.sets }, () => ({ load: '', value: '' })),
+  });
 
   const [draft, setDraft] = useState<Draft>(() => {
     if (existing) {
@@ -130,6 +154,7 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
     entries: template.exercises.map((p): Entry => {
       const e = draft.entries[p.id]!;
       const ex = exercises[e.exerciseId]!;
+      const defaults = defaultLoads(p, e.exerciseId, e.sets);
       return {
         plannedExerciseId: p.id,
         exerciseId: e.exerciseId,
@@ -137,12 +162,15 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
         skipped: e.skipped,
         note: e.note?.trim() || undefined,
         sets: e.sets
-          .filter((s) => num(s.value))
-          .map((s) => {
+          .map((s, i) => ({ s, defaultLoad: defaults[i] }))
+          .filter(({ s }) => num(s.value))
+          .map(({ s, defaultLoad }) => {
             const flags = { warmup: s.warmup || undefined, failed: s.failed || undefined };
+            // An empty weight means the placeholder weight was used.
+            const load = ex.type === 'weighted_reps' ? (num(s.load) ?? defaultLoad) : undefined;
             return ex.type === 'timed_hold'
               ? { seconds: num(s.value), ...flags }
-              : { reps: num(s.value), load: ex.type === 'weighted_reps' ? num(s.load) : undefined, ...flags };
+              : { reps: num(s.value), load, ...flags };
           }),
       };
     }),
@@ -211,8 +239,8 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
           )}
         </div>
         <p className="note">
-          {existing ? 'Editing a logged workout. XP is recalculated when you save.' : 'Pre-filled with targets.'} Tap ✓
-          to log a set as prescribed, or type what you did. Tap a set number to mark it as a failure or remove it.
+          {existing ? 'Editing a logged workout. XP is recalculated when you save.' : 'Grey numbers are your targets.'}{' '}
+          Tap ✓ to log a set as prescribed, or type what you did. Tap a set number to mark it as a failure or remove it.
         </p>
 
         {groups.map((g) => {
@@ -226,6 +254,7 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
               options={exerciseOptions(p, exercises)}
               isSwap={!onPlan(p).includes(draft.entries[p.id]!.exerciseId)}
               prevNote={lastNote(draft.entries[p.id]!.exerciseId, prior)}
+              defaultLoads={defaultLoads(p, draft.entries[p.id]!.exerciseId, draft.entries[p.id]!.sets)}
               onChange={(fn) => update(p.id, fn)}
               onSwap={(id) => update(p.id, () => freshEntry(p, id))}
             />
@@ -270,6 +299,7 @@ function ExerciseCard({
   options,
   isSwap,
   prevNote,
+  defaultLoads,
   onChange,
   onSwap,
 }: {
@@ -280,6 +310,8 @@ function ExerciseCard({
   options: { on: Exercise[]; swaps: Exercise[] };
   isSwap: boolean;
   prevNote?: { date: string; note: string };
+  /** Placeholder weight per set, by index into `entry.sets`. */
+  defaultLoads: (number | undefined)[];
   onChange: (fn: (e: DraftEntry) => DraftEntry) => void;
   onSwap: (id: string) => void;
 }) {
@@ -306,7 +338,7 @@ function ExerciseCard({
       <div className="target">
         {isSwap
           ? `Completion: ${planned.sets} × ${planned.min}${timed ? 's' : ''} — no progression bonus`
-          : rxHint(planned, exercise, rx)}
+          : rxHint(planned, exercise, rx).map((line) => <div key={line}>{line}</div>)}
       </div>
       {prevNote && (
         <div className="prev-note">
@@ -318,6 +350,7 @@ function ExerciseCard({
       {!entry.skipped &&
         entry.sets.map((s, i) => {
           const target = s.warmup ? undefined : rx.targets[workIndex];
+          const defaultLoad = defaultLoads[i];
           const label = s.warmup ? 'W' : String(++workIndex);
           const done = s.value.trim() !== '';
           return (
@@ -336,7 +369,7 @@ function ExerciseCard({
                   <input
                     inputMode="decimal"
                     disabled={!loaded}
-                    placeholder={loaded ? (rx.load?.toString() ?? '') : '—'}
+                    placeholder={loaded ? (defaultLoad?.toString() ?? '') : '—'}
                     value={loaded ? s.load : ''}
                     onChange={(e) => setField(i, { load: e.target.value })}
                   />
@@ -359,7 +392,7 @@ function ExerciseCard({
                       i,
                       done
                         ? { value: '' }
-                        : { value: String(target ?? planned.min), load: s.load || (rx.load?.toString() ?? '') },
+                        : { value: String(target ?? planned.min), load: s.load || (defaultLoad?.toString() ?? '') },
                     )
                   }
                 >

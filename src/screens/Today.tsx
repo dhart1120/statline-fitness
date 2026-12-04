@@ -7,7 +7,7 @@ import { weekdayOf } from '../engine/dates';
 import { blockDay, effortForWeek, endDate } from '../engine/schedule';
 import { prescriptionsFor } from '../engine/session';
 import type { PlannedExercise, Stat } from '../engine/types';
-import { Icon, Ring, RxTag, rankLabel, rxText } from '../ui/components';
+import { Icon, Ring, RxTag, rangeText, rankLabel } from '../ui/components';
 
 const WD_LONG: Record<string, string> = {
   sun: 'Sun',
@@ -201,7 +201,7 @@ function StrengthPlan({ ctx }: { ctx: AppCtx }) {
                 {ex.name}
                 <RxTag rx={rxs[p.id]} />
               </span>
-              <span className="rx">{rxText(p, ex, rxs[p.id])}</span>
+              <span className="rx">{rangeText(p, ex)}</span>
             </div>
           );
         });
@@ -337,7 +337,7 @@ function StatCard({
           <div className="stat-level">{rankLabel(s.rank)}</div>
           <div className="stat-xp">{Math.round(s.xp)} / 1000 XP</div>
         </div>
-        <Ring progress={s.ring} color={color}>
+        <Ring progress={s.ring} expected={mine?.status === 'open' ? s.ringExpected : undefined} color={color}>
           {stat === 'strength' ? Icon.dumbbell(22) : Icon.bolt(20)}
         </Ring>
       </div>

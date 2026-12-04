@@ -557,13 +557,10 @@ select {
 .day .dot.ds-missed {
   background: var(--bad);
 }
-.day.today .num {
-  background: var(--text);
-  color: #111;
-  border-radius: 999px;
-  min-width: 24px;
-  padding: 1px 6px;
-  font-weight: 700;
+/* Outline sits outside the cell so it doesn't clash with the partial ring or a filled day. */
+.day.today {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 .day.out {
   visibility: hidden;
@@ -711,6 +708,21 @@ select {
 .toast span {
   color: var(--muted);
   font-size: 13px;
+}
+/* The ring's "after today's session" arc breathes gently to read as pending. */
+.ring-expected {
+  opacity: 0.26;
+  animation: ring-pulse 4s ease-in-out infinite;
+}
+@keyframes ring-pulse {
+  50% {
+    opacity: 0.18;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-expected {
+    animation: none;
+  }
 }
 @keyframes toast-in {
   from {
@@ -1309,14 +1321,6 @@ select {
   background: transparent;
   color: var(--faint);
   cursor: default;
-}
-.day.s-full.today .num {
-  background: #111;
-  color: var(--text);
-}
-.legend .legend-today {
-  background: var(--text);
-  border-radius: 50%;
 }
 .streak {
   display: flex;

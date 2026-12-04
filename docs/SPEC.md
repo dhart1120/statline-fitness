@@ -125,18 +125,22 @@ plan**:
 **Prescription (today's target)**
 - **No history** (calibration): target = `n × repMin` reps at the weight you choose.
 - **Last time every working set hit `repMax`** → *weight jump earned* ("▲ weight up"):
-  the app shows last time's sets and pre-fills **last time's load** — the user decides how much
-  to add (the app can't know the gym's plate/dumbbell options). Target reps = `repMin` per set.
-- **Otherwise**: target = same load, match last time's reps per set.
+  the app suggests **last time's load for each set** — the user decides how much to add (the
+  app can't know the gym's plate/dumbbell options). Target reps = `repMin` per set.
+- **Otherwise**: target = same load per set, match last time's reps per set.
+
+Loads are **per set**: set *i*'s target load is set *i*'s load last time (working sets in order),
+so pyramids and drop sets compare like with like. Sets beyond last time's count use the first
+set's load.
 
 **Exercise score** `e = actualWork / targetWork`, capped at 1.0, where
-`work = Σ (reps × load)` over working sets (load = 1 for bodyweight; seconds instead
-of reps for holds). Reps above `repMax` don't count toward work unless the exercise is
+`work = Σ (reps × load)` over working sets, with target work using each set's own target load
+(load = 1 for bodyweight; seconds instead of reps for holds). Reps above `repMax` don't count toward work unless the exercise is
 at `maxLoad`.
 
 **Exercise bonus** `b ∈ [0, 1]` (only when not calibrating and not a swap):
-- Weight-up day: every set ≥ `repMin`, none lighter than last time → **b = share of sets that went heavier** (all heavier = 1.0, by any amount)
-- Otherwise, extra reps vs last time at the same load → **b = 0.25 per extra rep**, max 1.0
+- Weight-up day: every set ≥ `repMin`, none lighter than the same set last time → **b = share of sets that went heavier than the same set last time** (all heavier = 1.0, by any amount)
+- Otherwise, extra reps vs last time with no set lighter than last time → **b = 0.25 per extra rep**, max 1.0
 - At `maxLoad`, reps above `repMax` count as extra reps (progression by reps)
 
 **Skipped exercise** → `e = 0`, `b = 0`.
@@ -187,7 +191,9 @@ Per stat, per plan, XP is the sum of session XP and miss penalties.
 | 4/4 | 900 | 90% |
 
 Rank is derived from current XP, so it can go **down** after misses. The ring shows
-progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow".
+progress toward the next threshold; at 4/4 it shows XP above 900 as "overflow". While today's
+window for a stat is open, a muted, slowly pulsing arc shows where the ring would be after a
+full-credit session (today's base XP), stopping at a full ring.
 
 ### 5.7 Pacing check — Phase 1 (6 weeks)
 
@@ -362,12 +368,18 @@ that same plan week, and changing plan length rescales every week's budget.
 
 ## 11. Screens (v1)
 
-1. **Today** — both rings (rank + progress), today's window status and countdown,
-   today's prescription ("Day A: Leg press 3×10 @ 190 ↑"), Start button.
-2. **Log session** — exercise-by-exercise set entry, pre-filled with targets; swap /
-   skip per exercise; superset grouping; warm-up toggle; finish → score + XP summary.
-3. **History** — calendar of all plans: each day credited / partial / missed / upcoming;
-   XP curve vs. the 90% target line.
+1. **Today** — both rings (rank + progress + expected arc), today's window status and
+   countdown, today's plan as sets × rep range with a tag per exercise ("Leg press ▲ weight up
+   3 × 10–12"; no weights), Start button.
+2. **Log session** — exercise-by-exercise set entry. Under each name: "Target 3 × 10–12" and
+   guidance (on weight-up days, "You topped the range…" on its own line). Each set's weight and
+   reps start empty, with last time's weight for that set and the target reps as grey
+   placeholders; a set logged with an empty weight takes its placeholder weight (sets loaded from
+   a saved workout have none). Swap / skip per exercise; superset grouping; warm-up toggle;
+   finish → score + XP summary.
+3. **History** — calendar of all plans: each day credited / partial / missed / upcoming, today
+   outlined in white (not in the legend); XP curve vs. the 90% target line. Sets read
+   "12 @ 190 lb".
 4. **Plan** — schedule, rotation, workouts, cardio days, plan length/effort, exercise library (§10a).
 5. **Progress** — per-exercise load/rep history, plan history with final ranks,
    achievements.

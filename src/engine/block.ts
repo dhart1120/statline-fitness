@@ -33,6 +33,8 @@ export interface StatState {
   rank: number;
   /** 0–1 progress toward the next rank (1 at max rank). */
   ring: number;
+  /** `ring` after a full-credit session today (adds `base`), capped at 1. */
+  ringExpected: number;
   /** Base XP for a session today. */
   base: number;
 }
@@ -50,11 +52,19 @@ export function rankFor(xp: number): number {
 }
 
 export function ringFor(xp: number): number {
+  return ringWith(xp, 0);
+}
+
+/**
+ * Ring progress toward the next rank after gaining `gain` XP, measured within the current rank
+ * and capped at 1 (a full ring) rather than wrapping into the next one.
+ */
+export function ringWith(xp: number, gain: number): number {
   const rank = rankFor(xp);
   if (rank >= MAX_RANK) return 1;
   const lo = RANK_THRESHOLDS[rank - 1]!;
   const hi = RANK_THRESHOLDS[rank]!;
-  return (xp - lo) / (hi - lo);
+  return Math.min(1, (xp + gain - lo) / (hi - lo));
 }
 
 export const chronological = (a: Session, b: Session) =>
@@ -127,6 +137,7 @@ export function computeBlockState(
     xp: xp[s],
     rank: rankFor(xp[s]),
     ring: ringFor(xp[s]),
+    ringExpected: ringWith(xp[s], baseFor(s, todayWeek)),
     base: baseFor(s, todayWeek),
   });
   return { days, strength: stat('strength'), stamina: stat('stamina') };

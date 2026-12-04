@@ -5,14 +5,17 @@ export type PrescriptionKind = 'calibration' | 'progress' | 'jump';
 
 export interface Prescription {
   kind: PrescriptionKind;
-  /** Target load per set; undefined = choose your own (calibration / unloaded). */
+  /** Last time's first-set load; undefined = choose your own (calibration / unloaded). */
   load?: number;
+  /**
+   * Target load per set: the same working set's load last time, else `load`. Set whenever `load`
+   * is, so sets with different weights (pyramids, drop sets) are each compared with their own.
+   */
+  loads?: number[];
   /** Target reps (or seconds) per set. */
   targets: number[];
   /** Weight jump was earned but the last load is already the equipment max: progress by reps. */
   atMax: boolean;
-  /** Reps (or seconds) per set from the last performance. */
-  last?: number[];
 }
 
 export const value = (exercise: Exercise, set: LoggedSet): number =>
@@ -46,22 +49,17 @@ export function prescribe(planned: PlannedExercise, exercise: Exercise, last?: E
   const sets = workingSets(last).slice(0, n);
   const lastValues = sets.map((s) => value(exercise, s));
   const lastLoad = isLoaded(exercise) ? sets[0]?.load : undefined;
+  const loads = lastLoad === undefined ? undefined : Array.from({ length: n }, (_, i) => sets[i]?.load ?? lastLoad);
   const allTop = sets.length >= n && lastValues.every((v) => v >= planned.max);
 
   if (allTop && isLoaded(exercise) && lastLoad !== undefined) {
     // The user picks the new weight — the app only knows a jump was earned.
     if (exercise.maxLoad === undefined || lastLoad < exercise.maxLoad) {
-      return { kind: 'jump', load: lastLoad, targets: Array(n).fill(planned.min), atMax: false, last: lastValues };
+      return { kind: 'jump', load: lastLoad, loads, targets: Array(n).fill(planned.min), atMax: false };
     }
-    return {
-      kind: 'progress',
-      load: lastLoad,
-      targets: pad(lastValues, n, planned.min),
-      atMax: true,
-      last: lastValues,
-    };
+    return { kind: 'progress', load: lastLoad, loads, targets: pad(lastValues, n, planned.min), atMax: true };
   }
-  return { kind: 'progress', load: lastLoad, targets: pad(lastValues, n, planned.min), atMax: false, last: lastValues };
+  return { kind: 'progress', load: lastLoad, loads, targets: pad(lastValues, n, planned.min), atMax: false };
 }
 
 function pad(values: number[], n: number, fill: number): number[] {
@@ -98,20 +96,22 @@ export function scoreEntry(
 
   const uncapped = canExceedRange(exercise, rx);
   const counted = (s: LoggedSet) => (uncapped ? value(exercise, s) : Math.min(value(exercise, s), planned.max));
-  const loadOf = (s: LoggedSet) => (isLoaded(exercise) && rx.load !== undefined ? (s.load ?? 0) : 1);
-  const targetLoad = isLoaded(exercise) && rx.load !== undefined ? rx.load : 1;
+  const weighted = isLoaded(exercise) && rx.load !== undefined;
+  const loadOf = (s: LoggedSet) => (weighted ? (s.load ?? 0) : 1);
+  // Each set is measured against the same set last time, so a pyramid repeated exactly matches.
+  const targetLoad = (i: number) => (weighted ? (rx.loads?.[i] ?? rx.load ?? 1) : 1);
 
-  const targetWork = rx.targets.reduce((sum, t) => sum + t * targetLoad, 0);
+  const targetWork = rx.targets.reduce((sum, t, i) => sum + t * targetLoad(i), 0);
   const actualWork = sets.reduce((sum, s) => sum + counted(s) * loadOf(s), 0);
   const score = targetWork === 0 ? 1 : Math.min(1, actualWork / targetWork);
 
-  const atTargetLoad = sets.every((s) => loadOf(s) >= targetLoad);
+  const atTargetLoad = sets.every((s, i) => loadOf(s) >= targetLoad(i));
   let bonus = 0;
   if (rx.kind === 'jump') {
-    // Full bonus when every set is heavier than last time and still hits the bottom of the range;
-    // partial bonus for the share of sets that went heavier.
+    // Full bonus when every set is heavier than the same set last time and still hits the bottom
+    // of the range; partial bonus for the share of sets that went heavier.
     const complete = sets.length >= planned.sets && sets.every((s) => value(exercise, s) >= planned.min);
-    const heavier = sets.filter((s) => loadOf(s) > targetLoad).length;
+    const heavier = sets.filter((s, i) => loadOf(s) > targetLoad(i)).length;
     bonus = complete && atTargetLoad ? heavier / planned.sets : 0;
   } else if (atTargetLoad) {
     const extra = sets.reduce((sum, s) => sum + counted(s), 0) - rx.targets.reduce((a, b) => a + b, 0);

@@ -10,6 +10,7 @@ import {
   lastNote,
   rankFor,
   ringFor,
+  ringWith,
 } from './block';
 import { addDays, weekdayOf } from './dates';
 import { legacyDays, legacyToCycle } from './legacy';
@@ -61,7 +62,12 @@ describe('prescribe (double progression)', () => {
 
   it('flags a weight jump but keeps the last weight for the user to raise', () => {
     const rx = prescribe(legPress, ex['leg-press']!, entry('leg-press', sets(180, 12, 12, 12)));
-    expect(rx).toMatchObject({ kind: 'jump', load: 180, targets: [10, 10, 10], last: [12, 12, 12] });
+    expect(rx).toMatchObject({ kind: 'jump', load: 180, loads: [180, 180, 180], targets: [10, 10, 10] });
+  });
+
+  it('keeps each set’s own weight, filling missing sets with the first set’s', () => {
+    const rx = prescribe(legPress, ex['leg-press']!, entry('leg-press', [...sets(160, 12), ...sets(180, 11)]));
+    expect(rx).toMatchObject({ kind: 'progress', load: 160, loads: [160, 180, 160], targets: [12, 11, 10] });
   });
 
   it('asks to match last time otherwise', () => {
@@ -99,6 +105,40 @@ describe('scoreEntry', () => {
   it('gives no jump bonus for staying at the same weight', () => {
     const rx = prescribe(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)));
     expect(scoreEntry(legPress, lp, entry('leg-press', sets(180, 12, 12, 12)), rx)).toEqual({ score: 1, bonus: 0 });
+  });
+
+  describe('sets at different weights', () => {
+    const pyramid = entry('leg-press', [...sets(160, 12), ...sets(180, 12), ...sets(200, 12)]);
+
+    it('gives no jump bonus for repeating each set’s weight from last time', () => {
+      const rx = prescribe(legPress, lp, pyramid);
+      const r = scoreEntry(
+        legPress,
+        lp,
+        entry('leg-press', [...sets(160, 10), ...sets(180, 10), ...sets(200, 10)]),
+        rx,
+      );
+      expect(r).toEqual({ score: 1, bonus: 0 });
+    });
+
+    it('counts a set as heavier only against the same set last time', () => {
+      const rx = prescribe(legPress, lp, pyramid);
+      const r = scoreEntry(
+        legPress,
+        lp,
+        entry('leg-press', [...sets(170, 10), ...sets(180, 10), ...sets(200, 10)]),
+        rx,
+      );
+      expect(r).toEqual({ score: 1, bonus: 1 / 3 });
+    });
+
+    it('scores a drop set repeated exactly as full, with rep bonus still possible', () => {
+      const drop = entry('leg-press', [...sets(200, 11), ...sets(180, 11), ...sets(160, 11)]);
+      const rx = prescribe(legPress, lp, drop);
+      expect(scoreEntry(legPress, lp, drop, rx)).toEqual({ score: 1, bonus: 0 });
+      const more = entry('leg-press', [...sets(200, 12), ...sets(180, 11), ...sets(160, 11)]);
+      expect(scoreEntry(legPress, lp, more, rx)).toEqual({ score: 1, bonus: 0.25 });
+    });
   });
 
   it('gives no jump bonus if the heavier weight drops below the rep range', () => {
@@ -167,6 +207,12 @@ describe('tiers and ranks', () => {
     expect([0, 299, 300, 600, 899, 900, 1200].map(rankFor)).toEqual([1, 1, 2, 3, 3, 4, 4]);
     expect(ringFor(450)).toBeCloseTo(0.5);
     expect(ringFor(950)).toBe(1);
+  });
+
+  it('fills the expected ring within the current rank, capped at full', () => {
+    expect(ringWith(300, 150)).toBeCloseTo(0.5);
+    expect(ringWith(250, 100)).toBe(1); // would cross into rank 2: stops at a full ring
+    expect(ringWith(950, 50)).toBe(1);
   });
 });
 
