@@ -120,7 +120,7 @@ export function TemplateEditor({
 
   // Is this template referenced by any schedule (past or future)? Then it can't be deleted.
   const inUse =
-    block.rotation.includes(templateId) || (block.scheduleChanges ?? []).some((c) => c.rotation.includes(templateId));
+    block.rotation.includes(templateId) || (block.scheduleChanges ?? []).some((c) => c.rotation?.includes(templateId));
 
   return (
     <>

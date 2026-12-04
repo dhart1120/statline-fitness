@@ -74,7 +74,7 @@ Full tasks with acceptance criteria are in [todo.md](todo.md).
 - [ ] Commit 1, then review with the user
 
 ### Commit 2: Cycle model and conversion
-- [ ] Task 3: Cycle types and `blockDays` reading the cycle
+- [x] Task 3: Cycle types and `blockDays` reading the cycle
 - [ ] Task 4: `legacyToCycle` and parity tests; SPEC §3, §10
 
 ### Checkpoint 2

@@ -77,9 +77,8 @@ export function computeBlockState(
   exercises: Record<string, Exercise>,
   clock: Clock,
   windowEnd = '23:59',
-  /** Precomputed days; tests use this to build schedules the plan model can't express yet. */
-  allDays: BlockDay[] = blockDays(block),
 ): BlockState {
+  const allDays = blockDays(block);
   // All sessions (any block) in order: earlier blocks count as history for prescriptions.
   const sorted = [...sessions].sort(chronological);
   // Weekly budgets come from the full planned schedule, so ending early doesn't inflate them.

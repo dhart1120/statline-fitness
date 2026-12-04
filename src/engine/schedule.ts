@@ -1,6 +1,6 @@
 import { EXPECTED_XP } from './constants';
 import { addDays, daysBetween, weekdayOf } from './dates';
-import type { Block, StaminaDay, Stat, Template, Weekday } from './types';
+import type { Block, CycleDay, StaminaDay, Stat, Template, Weekday } from './types';
 
 export interface BlockDay {
   date: string;
@@ -17,39 +17,70 @@ export interface BlockDay {
   stamina?: StaminaDay;
 }
 
+/** Every stat, in display order. */
+export const STATS: Stat[] = ['strength', 'stamina'];
+
 /** Every calendar day of the block, with the stats scheduled on it and their workouts. */
 export function blockDays(block: Block): BlockDay[] {
   const days: BlockDay[] = [];
-  let strengthCount = 0;
+  let strengthCount = 0; // legacy rotation counter; runs across schedule changes
   for (let i = 0; i < totalDays(block); i++) {
     const date = addDays(block.startDate, i);
     const weekday = weekdayOf(date);
-    const { slots, rotation } = scheduleOn(block, date);
-    const kind = slots[weekday];
-    const day: BlockDay = {
-      date,
-      index: i,
-      week: Math.floor(i / 7),
-      weekday,
-      stats: kind === 'rest' ? [] : [kind],
-    };
-    if (kind === 'strength' && rotation.length > 0) {
-      const templateId = rotation[strengthCount % rotation.length]!;
-      day.template = block.templates[templateId];
-      strengthCount++;
-    } else if (kind === 'stamina') {
-      day.stamina = block.staminaDays[weekday];
+    const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday, stats: [] };
+    const { slots, rotation, cycle } = scheduleOn(block, date);
+    if (cycle && cycle.length > 0) {
+      const entry = cycle[cycleIndex(block, cycle.length, date)] ?? {};
+      day.stats = STATS.filter((s) => entry[s] !== undefined);
+      if (entry.strength !== undefined) day.template = block.templates[entry.strength];
+      if (entry.stamina !== undefined) day.stamina = block.cardioWorkouts?.[entry.stamina];
+    } else {
+      const kind = slots[weekday];
+      if (kind !== 'rest') day.stats = [kind];
+      if (kind === 'strength' && rotation.length > 0) {
+        day.template = block.templates[rotation[strengthCount % rotation.length]!];
+        strengthCount++;
+      } else if (kind === 'stamina') {
+        day.stamina = block.staminaDays[weekday];
+      }
     }
     days.push(day);
   }
   return days;
 }
 
-/** The slots and rotation in effect on a date (latest schedule change on or before it). */
-export function scheduleOn(block: Block, date: string): { slots: Block['slots']; rotation: string[] } {
-  let current = { slots: block.slots, rotation: block.rotation };
+/**
+ * Which day of an `length`-day cycle a date falls on. Whole-week cycles count from the Monday on or
+ * before the start date, so their days mean weekdays whatever day the plan starts; other lengths
+ * count from the start date. Every schedule change shares the anchor, so edits never restart it.
+ */
+export function cycleIndex(block: Block, length: number, date: string): number {
+  const anchor = length % 7 === 0 ? mondayOnOrBefore(block.startDate) : block.startDate;
+  const n = daysBetween(anchor, date) % length;
+  return n < 0 ? n + length : n;
+}
+
+function mondayOnOrBefore(date: string): string {
+  return addDays(date, -((MON_FIRST.indexOf(weekdayOf(date)) + 7) % 7));
+}
+const MON_FIRST: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/**
+ * The schedule in effect on a date (latest schedule change on or before it): a `cycle`, or the
+ * legacy weekday `slots` and `rotation`.
+ */
+export function scheduleOn(
+  block: Block,
+  date: string,
+): { slots: Block['slots']; rotation: string[]; cycle?: CycleDay[] } {
+  let current: ReturnType<typeof scheduleOn> = { slots: block.slots, rotation: block.rotation, cycle: block.cycle };
   for (const change of block.scheduleChanges ?? []) {
-    if (change.from <= date) current = { slots: change.slots, rotation: change.rotation };
+    if (change.from <= date)
+      current = {
+        slots: change.slots ?? current.slots,
+        rotation: change.rotation ?? current.rotation,
+        cycle: change.cycle,
+      };
   }
   return current;
 }
@@ -62,6 +93,13 @@ export function withScheduleChange(block: Block, slots: Block['slots'], rotation
   if (from <= block.startDate) return { ...block, slots, rotation, scheduleChanges: [] };
   const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);
   return { ...block, scheduleChanges: [...kept, { from, slots, rotation }] };
+}
+
+/** `withScheduleChange` for a cycle schedule. */
+export function withCycleChange(block: Block, cycle: CycleDay[], from: string): Block {
+  if (from <= block.startDate) return { ...block, cycle, scheduleChanges: [] };
+  const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);
+  return { ...block, scheduleChanges: [...kept, { from, cycle }] };
 }
 
 /** Days the block runs for: its full length, or up to `endedOn` if ended early. */

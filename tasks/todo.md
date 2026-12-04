@@ -56,7 +56,9 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
 
 ## Commit 2: Cycle model and conversion
 
-- [ ] Task 3: Cycle types and `blockDays` reading the cycle
+- [x] Task 3: Cycle types and `blockDays` reading the cycle
+  - Done note: `slots` / `rotation` / `staminaDays` stay required on `Block` until Task 7 (their
+    last readers go then); `ScheduleChange.slots` / `rotation` became optional now.
   - Acceptance:
     - `types.ts` adds `CycleDay = Partial<Record<Stat, string>>` and
       `CardioWorkout = { id; name } & StaminaDay`, plus optional `Block.cycle`,
