@@ -108,6 +108,12 @@ describe('sessions', () => {
     expect(store.get().sessions).toEqual([]);
   });
 
+  it('keeps a cardio note on a saved session', () => {
+    const cardio = session('c1', START, { stat: 'stamina', cardio: { minutes: 25, activity: 'Bike', note: 'resistance 6' } });
+    store.saveSession(cardio);
+    expect(store.get().sessions[0]!.cardio).toEqual({ minutes: 25, activity: 'Bike', note: 'resistance 6' });
+  });
+
   it('hands the backend the previous and next state, keeping untouched parts by reference', () => {
     const before = store.get();
     store.saveSession(session('s1', START));

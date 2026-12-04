@@ -136,6 +136,16 @@ export function lastNote(exerciseId: string, sessions: Session[]): { date: strin
   return found;
 }
 
+/** The most recent note left on a cardio session with this activity, across blocks. */
+export function lastCardioNote(activity: string, sessions: Session[]): { date: string; note: string } | undefined {
+  let found: { date: string; note: string } | undefined;
+  for (const s of sessions) {
+    const note = s.cardio?.note?.trim();
+    if (s.cardio?.activity === activity && note && (!found || s.windowDate >= found.date)) found = { date: s.windowDate, note };
+  }
+  return found;
+}
+
 export interface Streak {
   /** Planned workouts in a row with credit (full or partial). */
   count: number;

@@ -343,7 +343,10 @@ function SessionCard({
       </div>
       {session.cardio && (
         <div className="detail-row">
-          <span>{session.cardio.activity}</span>
+          <span>
+            {session.cardio.activity}
+            {session.cardio.note && <small className="entry-note">{session.cardio.note}</small>}
+          </span>
           <span>{session.cardio.minutes} min</span>
         </div>
       )}

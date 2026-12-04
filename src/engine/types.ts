@@ -122,7 +122,12 @@ export interface Session {
   /** Logged outside the window: kept for history, earns nothing. */
   outsideWindow?: boolean;
   entries: Entry[];
-  cardio?: { minutes: number; activity: string };
+  cardio?: {
+    minutes: number;
+    activity: string;
+    /** Free-text note for this cardio session; shown read-only next time for the same activity. */
+    note?: string;
+  };
   checklist?: Record<string, boolean>;
   /** Snapshot of the template's exercises when logged, so later plan edits don't rescore history. */
   planned?: PlannedExercise[];

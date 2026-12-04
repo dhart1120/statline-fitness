@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
-import { computeBlockState, currentStreak, exerciseHistory, lastNote, rankFor, ringFor, type DayResult } from './block';
+import { computeBlockState, currentStreak, exerciseHistory, lastCardioNote, lastNote, rankFor, ringFor, type DayResult } from './block';
 import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
@@ -406,6 +406,32 @@ describe('multiple blocks', () => {
     b.entries[1]!.note = '   ';
     expect(lastNote('leg-press', [b, a])).toEqual({ date: addDays(START, 7), note: 'seat 5, felt easy' });
     expect(lastNote(a.entries[1]!.exerciseId, [a, b])).toBeUndefined();
+  });
+
+  it('finds the latest cardio note for an activity', () => {
+    const cardio = (date: string, activity: string, note?: string): Session => ({
+      id: `c-${date}-${activity}`,
+      blockId: block.id,
+      windowDate: date,
+      loggedAt: `${date}T07:00:00Z`,
+      stat: 'stamina',
+      entries: [],
+      cardio: { minutes: 30, activity, note },
+    });
+    const lift = liftSession(block.id, addDays(START, 14), 10);
+    lift.entries[0]!.note = 'not cardio';
+    const sessions = [
+      cardio(addDays(START, 8), 'Bike', 'resistance 6'),
+      cardio(START, 'Bike', 'resistance 4'),
+      cardio(addDays(START, 9), 'Bike', '  '),
+      cardio(addDays(START, 10), 'Walk', 'hilly route'),
+      cardio(addDays(START, 11), 'Bike'),
+      lift,
+    ];
+    expect(lastCardioNote('Bike', sessions)).toEqual({ date: addDays(START, 8), note: 'resistance 6' });
+    expect(lastCardioNote('Walk', sessions)).toEqual({ date: addDays(START, 10), note: 'hilly route' });
+    expect(lastCardioNote('Rower', sessions)).toBeUndefined();
+    expect(lastCardioNote('Bike', [])).toBeUndefined();
   });
 });
 

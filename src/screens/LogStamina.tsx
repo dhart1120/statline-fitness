@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { LogProps } from '../App';
-import { computeBlockState } from '../engine/block';
+import { chronological, computeBlockState, lastCardioNote } from '../engine/block';
 import { blockDay } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
 import type { Session } from '../engine/types';
@@ -17,6 +17,14 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
   const [minutes, setMinutes] = useState(existing?.cardio?.minutes ?? plan.targetMin);
   const [activity, setActivity] = useState(existing?.cardio?.activity ?? plan.activities[0] ?? 'Cardio');
   const [checks, setChecks] = useState<Record<string, boolean>>(existing?.checklist ?? {});
+  const [note, setNote] = useState(existing?.cardio?.note ?? '');
+  const [noteOpen, setNoteOpen] = useState(!!existing?.cardio?.note);
+  // Earlier days only, as for strength notes: an edited session never shows its own note back.
+  const prior = useMemo(
+    () => data.sessions.filter((s) => s.windowDate < date).sort(chronological),
+    [data.sessions, date],
+  );
+  const prevNote = lastCardioNote(activity, prior);
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
   // Only a new session for today is held to the window; back-filled days count as logged on time.
   const outsideWindow = existing ? !!existing.outsideWindow : today && win.state !== 'open';
@@ -31,11 +39,11 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
       stat: 'stamina',
       outsideWindow,
       entries: [],
-      cardio: { minutes, activity },
+      cardio: { minutes, activity, note: note.trim() || undefined },
       checklist: checks,
       staminaPlan: plan,
     }),
-    [minutes, activity, checks, block.id, date, outsideWindow, plan, existing],
+    [minutes, activity, note, checks, block.id, date, outsideWindow, plan, existing],
   );
   const preview = scoreSession(session, day, base, exercises, []);
 
@@ -104,6 +112,26 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
           <p className="note" style={{ textAlign: 'center', margin: 0 }}>
             Target {plan.targetMin} min{plan.maxMin ? ` · bonus up to ${plan.maxMin} min` : ''}
           </p>
+          {prevNote && (
+            <div className="prev-note">
+              <span>Note · {fmtDate(prevNote.date)}</span>
+              {prevNote.note}
+            </div>
+          )}
+          {noteOpen ? (
+            <textarea
+              className="ex-note"
+              rows={2}
+              placeholder="Note for next time (resistance, incline, how it felt…)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              aria-label="Cardio note"
+            />
+          ) : (
+            <button className="btn ghost small" onClick={() => setNoteOpen(true)} style={{ marginTop: 8 }}>
+              + Note
+            </button>
+          )}
         </div>
 
         {plan.checklist.length > 0 && (
