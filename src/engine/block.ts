@@ -1,7 +1,7 @@
 import { MAX_RANK, MISS_PENALTY_FRACTION, RANK_THRESHOLDS } from './constants';
 import { parseTime } from './dates';
-import { baseXp, blockDays, type BlockDay } from './schedule';
-import { scoreSession, type SessionResult } from './session';
+import { type BlockDay, baseXp, blockDays } from './schedule';
+import { type SessionResult, scoreSession } from './session';
 import type { Block, Exercise, Session, Stat } from './types';
 
 export type DayStatus = 'rest' | 'upcoming' | 'open' | 'full' | 'partial' | 'missed';
@@ -103,7 +103,12 @@ export function computeBlockState(
 
   // Base for sessions logged today (used by the loggers' live preview).
   const todayWeek = allDays.find((d) => d.date === clock.today)?.week ?? 0;
-  const stat = (s: Stat): StatState => ({ xp: xp[s], rank: rankFor(xp[s]), ring: ringFor(xp[s]), base: baseFor(s, todayWeek) });
+  const stat = (s: Stat): StatState => ({
+    xp: xp[s],
+    rank: rankFor(xp[s]),
+    ring: ringFor(xp[s]),
+    base: baseFor(s, todayWeek),
+  });
   return { days, strength: stat('strength'), stamina: stat('stamina') };
 }
 
@@ -130,8 +135,20 @@ export function lastNote(exerciseId: string, sessions: Session[]): { date: strin
   for (const s of sessions) {
     for (const e of s.entries) {
       const note = e.note?.trim();
-      if (e.exerciseId === exerciseId && note && (!found || s.windowDate >= found.date)) found = { date: s.windowDate, note };
+      if (e.exerciseId === exerciseId && note && (!found || s.windowDate >= found.date))
+        found = { date: s.windowDate, note };
     }
+  }
+  return found;
+}
+
+/** The most recent note left on a cardio session with this activity, across blocks. */
+export function lastCardioNote(activity: string, sessions: Session[]): { date: string; note: string } | undefined {
+  let found: { date: string; note: string } | undefined;
+  for (const s of sessions) {
+    const note = s.cardio?.note?.trim();
+    if (s.cardio?.activity === activity && note && (!found || s.windowDate >= found.date))
+      found = { date: s.windowDate, note };
   }
   return found;
 }
@@ -149,16 +166,18 @@ export interface Streak {
  * Pass the days of every plan (later plans win a shared date).
  */
 export function currentStreak(days: DayResult[], today: string): Streak | undefined {
-  const sorted = days.filter((d) => d.day.kind !== 'rest' && d.day.date <= today).sort((a, b) => b.day.date.localeCompare(a.day.date));
+  const sorted = days
+    .filter((d) => d.day.kind !== 'rest' && d.day.date <= today)
+    .sort((a, b) => b.day.date.localeCompare(a.day.date));
   let count = 0;
   let since = '';
   for (const d of sorted) {
     if (d.status === 'full' || d.status === 'partial') {
       count++;
       since = d.day.date;
-    } else if (d.status === 'open' || d.status === 'upcoming') {
-      continue; // today, not done yet
-    } else break;
+    } else if (d.status !== 'open' && d.status !== 'upcoming') {
+      break; // open/upcoming is today, not done yet: it neither counts nor breaks the streak
+    }
   }
   return count > 0 ? { count, since } : undefined;
 }

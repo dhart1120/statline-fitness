@@ -1,11 +1,6 @@
-import {
-  BONUS_RATE,
-  PARTIAL_XP_FRACTION,
-  TIER_FULL_AT,
-  TIER_NO_CREDIT_BELOW,
-} from './constants';
+import { BONUS_RATE, PARTIAL_XP_FRACTION, TIER_FULL_AT, TIER_NO_CREDIT_BELOW } from './constants';
 import type { BlockDay } from './schedule';
-import { lastPerformance, prescribe, scoreEntry, type EntryScore, type Prescription } from './strength';
+import { type EntryScore, lastPerformance, type Prescription, prescribe, scoreEntry } from './strength';
 import type { Exercise, PlannedExercise, Session, Tier } from './types';
 
 export interface SessionResult {

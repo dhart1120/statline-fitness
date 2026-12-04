@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppCtx } from '../../App';
-import type { Exercise, MovementPattern, PlannedExercise, Template } from '../../engine/types';
 import { newId, store } from '../../data/store';
+import type { Exercise, MovementPattern, PlannedExercise, Template } from '../../engine/types';
 import { NumStepper, PageHead, Toggle } from './fields';
 
 export const PATTERN_LABEL: Record<MovementPattern, string> = {
@@ -60,8 +60,12 @@ export function setSuperset(list: PlannedExercise[], i: number, on: boolean): Pl
   }
   // Dissolve singleton groups.
   const counts = new Map<number, number>();
-  out.forEach((x) => x.supersetGroup !== undefined && counts.set(x.supersetGroup, (counts.get(x.supersetGroup) ?? 0) + 1));
-  return out.map((x) => (x.supersetGroup !== undefined && counts.get(x.supersetGroup) === 1 ? { ...x, supersetGroup: undefined } : x));
+  for (const x of out) {
+    if (x.supersetGroup !== undefined) counts.set(x.supersetGroup, (counts.get(x.supersetGroup) ?? 0) + 1);
+  }
+  return out.map((x) =>
+    x.supersetGroup !== undefined && counts.get(x.supersetGroup) === 1 ? { ...x, supersetGroup: undefined } : x,
+  );
 }
 
 function defaultsFor(ex: Exercise): Pick<PlannedExercise, 'sets' | 'min' | 'max'> {
@@ -139,7 +143,9 @@ export function TemplateEditor({
         const samePattern = library.filter((e) => ex && e.pattern === ex.pattern && e.id !== ex.id);
         const nextInGroup = template.exercises[i + 1];
         const supersetWithNext = p.supersetGroup !== undefined && nextInGroup?.supersetGroup === p.supersetGroup;
-        const inSuperset = supersetWithNext || (i > 0 && p.supersetGroup !== undefined && template.exercises[i - 1]?.supersetGroup === p.supersetGroup);
+        const inSuperset =
+          supersetWithNext ||
+          (i > 0 && p.supersetGroup !== undefined && template.exercises[i - 1]?.supersetGroup === p.supersetGroup);
         const isOpen = open.has(p.id);
         const range = `${p.min}${p.max !== p.min ? `–${p.max}` : ''}${timed ? 's' : ''}`;
         return (
@@ -166,8 +172,22 @@ export function TemplateEditor({
                 >
                   ↓
                 </button>
-                <button className="btn ghost small chevron" onClick={() => toggle(p.id)} aria-label={isOpen ? 'Collapse' : 'Expand'}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: isOpen ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }}>
+                <button
+                  className="btn ghost small chevron"
+                  onClick={() => toggle(p.id)}
+                  aria-label={isOpen ? 'Collapse' : 'Expand'}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ transform: isOpen ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }}
+                  >
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                 </button>
@@ -177,19 +197,31 @@ export function TemplateEditor({
             {isOpen && (
               <>
                 <div className="form-row">
-                  <label>Exercise</label>
-                  <select value={p.exerciseId} onChange={(e) => patch(p.id, { exerciseId: e.target.value, alternatives: [] })} aria-label="Exercise">
+                  <label htmlFor={`${p.id}-exercise`}>Exercise</label>
+                  <select
+                    id={`${p.id}-exercise`}
+                    value={p.exerciseId}
+                    onChange={(e) => patch(p.id, { exerciseId: e.target.value, alternatives: [] })}
+                  >
                     <ExerciseOptions exercises={library} />
                   </select>
                 </div>
 
                 <div className="form-row">
-                  <label>Sets</label>
-                  <NumStepper label="Sets" value={p.sets} min={1} max={10} onChange={(v) => patch(p.id, { sets: v })} />
+                  <label htmlFor={`${p.id}-sets`}>Sets</label>
+                  <NumStepper
+                    id={`${p.id}-sets`}
+                    label="Sets"
+                    value={p.sets}
+                    min={1}
+                    max={10}
+                    onChange={(v) => patch(p.id, { sets: v })}
+                  />
                 </div>
                 <div className="form-row">
-                  <label>{timed ? 'Seconds' : 'Reps'} — low</label>
+                  <label htmlFor={`${p.id}-min`}>{timed ? 'Seconds' : 'Reps'} — low</label>
                   <NumStepper
+                    id={`${p.id}-min`}
                     label="Range low"
                     value={p.min}
                     min={1}
@@ -199,8 +231,9 @@ export function TemplateEditor({
                   />
                 </div>
                 <div className="form-row">
-                  <label>{timed ? 'Seconds' : 'Reps'} — high</label>
+                  <label htmlFor={`${p.id}-max`}>{timed ? 'Seconds' : 'Reps'} — high</label>
                   <NumStepper
+                    id={`${p.id}-max`}
                     label="Range high"
                     value={p.max}
                     min={1}
@@ -210,13 +243,19 @@ export function TemplateEditor({
                   />
                 </div>
                 <div className="form-row">
-                  <label>Ramp-up sets prompt</label>
-                  <Toggle label="Ramp-up" on={!!p.rampUp} onChange={(v) => patch(p.id, { rampUp: v || undefined })} />
+                  <label htmlFor={`${p.id}-rampup`}>Ramp-up sets prompt</label>
+                  <Toggle
+                    id={`${p.id}-rampup`}
+                    label="Ramp-up"
+                    on={!!p.rampUp}
+                    onChange={(v) => patch(p.id, { rampUp: v || undefined })}
+                  />
                 </div>
                 {nextInGroup && (
                   <div className="form-row">
-                    <label>Superset with next</label>
+                    <label htmlFor={`${p.id}-superset`}>Superset with next</label>
                     <Toggle
+                      id={`${p.id}-superset`}
                       label="Superset with next"
                       on={supersetWithNext}
                       onChange={(v) => setExercises(setSuperset(template.exercises, i, v))}
@@ -235,7 +274,9 @@ export function TemplateEditor({
                             className={`chip ${on ? 'on alt' : ''}`}
                             onClick={() =>
                               patch(p.id, {
-                                alternatives: on ? p.alternatives!.filter((a) => a !== e.id) : [...(p.alternatives ?? []), e.id],
+                                alternatives: on
+                                  ? p.alternatives!.filter((a) => a !== e.id)
+                                  : [...(p.alternatives ?? []), e.id],
                               })
                             }
                           >

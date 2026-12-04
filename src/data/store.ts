@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { addDays, localDate } from '../engine/dates';
 import { blockDay, endDate, scheduleOn, withScheduleChange } from '../engine/schedule';
 import type { Block, Exercise, Session } from '../engine/types';
-import { EXERCISES, phase1Block } from './phase1';
 import { cloudEnabled } from './firebase';
+import { EXERCISES, phase1Block } from './phase1';
 
 export interface Profile {
   name: string;
@@ -101,7 +101,9 @@ export const nullBackend: Backend = { persist: () => {} };
 let backend: Backend = cloudEnabled ? nullBackend : localBackend;
 let data: AppData = cloudEnabled ? seed() : load();
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
+const notify = () => {
+  for (const l of listeners) l();
+};
 
 function commit(next: AppData) {
   const prev = data;
@@ -143,13 +145,18 @@ export const store = {
   },
   /** Schedule edits on a running block take effect tomorrow so today and history keep their meaning. */
   setSchedule(id: string, slots: Block['slots'], rotation: string[], from: string) {
-    commit({ ...data, blocks: data.blocks.map((b) => (b.id === id ? withScheduleChange(b, slots, rotation, from) : b)) });
+    commit({
+      ...data,
+      blocks: data.blocks.map((b) => (b.id === id ? withScheduleChange(b, slots, rotation, from) : b)),
+    });
   },
   saveExercise(exercise: Exercise) {
     const exists = data.exercises.some((e) => e.id === exercise.id);
     commit({
       ...data,
-      exercises: exists ? data.exercises.map((e) => (e.id === exercise.id ? exercise : e)) : [...data.exercises, exercise],
+      exercises: exists
+        ? data.exercises.map((e) => (e.id === exercise.id ? exercise : e))
+        : [...data.exercises, exercise],
     });
   },
   deleteExercise(id: string) {
@@ -196,7 +203,11 @@ export const store = {
   deleteBlock(id: string) {
     if (id === data.activeBlockId) return;
     // Its logged workouts go with it: nothing else shows sessions without their plan.
-    commit({ ...data, blocks: data.blocks.filter((b) => b.id !== id), sessions: data.sessions.filter((s) => s.blockId !== id) });
+    commit({
+      ...data,
+      blocks: data.blocks.filter((b) => b.id !== id),
+      sessions: data.sessions.filter((s) => s.blockId !== id),
+    });
   },
   reset() {
     commit(seed(data.profile.name));

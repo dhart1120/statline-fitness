@@ -1,15 +1,20 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { type FirebaseApp, initializeApp } from 'firebase/app';
 import {
-  getAuth,
+  type Auth,
+  signOut as fbSignOut,
   GoogleAuthProvider,
+  getAuth,
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
-  signOut as fbSignOut,
-  type Auth,
   type User,
 } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore } from 'firebase/firestore';
+import {
+  type Firestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
 import { firebaseConfig } from '../firebaseConfig';
 import { isCloudEnabled, useCloudFlag } from '../flags';
 
@@ -53,7 +58,8 @@ export async function signIn() {
   init();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone;
+  const standalone =
+    matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone;
   if (standalone) await signInWithRedirect(auth!, provider);
   else await signInWithPopup(auth!, provider);
 }

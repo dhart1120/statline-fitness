@@ -1,6 +1,6 @@
 import type { AppCtx } from '../../App';
-import type { StaminaDay, Weekday } from '../../engine/types';
 import { store } from '../../data/store';
+import type { StaminaDay, Weekday } from '../../engine/types';
 import { NumStepper, PageHead, StringList, Toggle } from './fields';
 import { WD_SHORT } from './PlanScreen';
 
@@ -18,23 +18,29 @@ export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: We
 
       <div className="card">
         <div className="form-row">
-          <label>Target</label>
+          <label htmlFor="sttarget">Target</label>
           <NumStepper
+            id="sttarget"
             label="Target minutes"
             value={day.targetMin}
             min={5}
             max={240}
             step={5}
             suffix="min"
-            onChange={(v) => save({ targetMin: v, maxMin: day.maxMin !== undefined ? Math.max(v + 5, day.maxMin) : undefined })}
+            onChange={(v) =>
+              save({ targetMin: v, maxMin: day.maxMin !== undefined ? Math.max(v + 5, day.maxMin) : undefined })
+            }
           />
         </div>
         <div className="form-row">
-          <label>
+          <label htmlFor="stbonus">
             Bonus for extra time
-            <small className="note" style={{ display: 'block' }}>Off for easy days</small>
+            <small className="note" style={{ display: 'block' }}>
+              Off for easy days
+            </small>
           </label>
           <Toggle
+            id="stbonus"
             label="Bonus for extra time"
             on={day.maxMin !== undefined}
             onChange={(v) => save({ maxMin: v ? day.targetMin + 10 : undefined })}
@@ -42,8 +48,9 @@ export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: We
         </div>
         {day.maxMin !== undefined && (
           <div className="form-row">
-            <label>Bonus up to</label>
+            <label htmlFor="stcap">Bonus up to</label>
             <NumStepper
+              id="stcap"
               label="Bonus cap minutes"
               value={day.maxMin}
               min={day.targetMin + 5}
@@ -68,12 +75,20 @@ export function StaminaEditor({ block, weekday, onBack }: AppCtx & { weekday: We
 
       <div className="section-label">Activities</div>
       <div className="card">
-        <StringList items={day.activities} onChange={(activities) => save({ activities })} placeholder="Add activity (e.g. Rower)" />
+        <StringList
+          items={day.activities}
+          onChange={(activities) => save({ activities })}
+          placeholder="Add activity (e.g. Rower)"
+        />
       </div>
 
       <div className="section-label">Also today — required for full credit</div>
       <div className="card">
-        <StringList items={day.checklist} onChange={(checklist) => save({ checklist })} placeholder="Add item (e.g. 10 min mobility)" />
+        <StringList
+          items={day.checklist}
+          onChange={(checklist) => save({ checklist })}
+          placeholder="Add item (e.g. 10 min mobility)"
+        />
       </div>
     </>
   );

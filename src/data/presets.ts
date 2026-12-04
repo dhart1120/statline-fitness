@@ -8,10 +8,21 @@ export interface PlanPreset {
   build: (id: string, startDate: string) => Block;
 }
 
-const tpl = (id: string, name: string, list: [string, number, number, number, Partial<PlannedExercise>?][]): Template => ({
+const tpl = (
+  id: string,
+  name: string,
+  list: [string, number, number, number, Partial<PlannedExercise>?][],
+): Template => ({
   id,
   name,
-  exercises: list.map(([exerciseId, sets, min, max, extra], i) => ({ id: `${id}${i + 1}`, exerciseId, sets, min, max, ...extra })),
+  exercises: list.map(([exerciseId, sets, min, max, extra], i) => ({
+    id: `${id}${i + 1}`,
+    exerciseId,
+    sets,
+    min,
+    max,
+    ...extra,
+  })),
 });
 
 const trueBeginner = (id: string, startDate: string): Block => ({
@@ -20,7 +31,15 @@ const trueBeginner = (id: string, startDate: string): Block => ({
   status: 'planned',
   startDate,
   weeks: 4,
-  slots: { mon: 'strength', tue: 'stamina', wed: 'strength', thu: 'stamina', fri: 'strength', sat: 'stamina', sun: 'rest' },
+  slots: {
+    mon: 'strength',
+    tue: 'stamina',
+    wed: 'strength',
+    thu: 'stamina',
+    fri: 'strength',
+    sat: 'stamina',
+    sun: 'rest',
+  },
   rotation: ['A'],
   weeklyEffort: [4, 4, 3, 3],
   templates: {
@@ -34,7 +53,12 @@ const trueBeginner = (id: string, startDate: string): Block => ({
     ]),
   },
   staminaDays: {
-    tue: { targetMin: 20, activities: ['Walk', 'Bike'], note: 'Easy pace — you should be able to chat.', checklist: ['5 min stretching'] },
+    tue: {
+      targetMin: 20,
+      activities: ['Walk', 'Bike'],
+      note: 'Easy pace — you should be able to chat.',
+      checklist: ['5 min stretching'],
+    },
     thu: { targetMin: 20, activities: ['Walk', 'Bike'], checklist: ['5 min stretching'] },
     sat: { targetMin: 20, maxMin: 30, activities: ['Walk', 'Bike', 'Elliptical'], checklist: [] },
   },
@@ -45,7 +69,12 @@ const trueBeginner = (id: string, startDate: string): Block => ({
   ],
 });
 
-const starter = (id: string, startDate: string): Block => ({ ...phase1Block(startDate), id, name: 'Starter Plan', status: 'planned' });
+const starter = (id: string, startDate: string): Block => ({
+  ...phase1Block(startDate),
+  id,
+  name: 'Starter Plan',
+  status: 'planned',
+});
 
 const pushPullLegs = (id: string, startDate: string): Block => ({
   id,
@@ -53,7 +82,15 @@ const pushPullLegs = (id: string, startDate: string): Block => ({
   status: 'planned',
   startDate,
   weeks: 6,
-  slots: { mon: 'strength', tue: 'strength', wed: 'strength', thu: 'stamina', fri: 'strength', sat: 'strength', sun: 'stamina' },
+  slots: {
+    mon: 'strength',
+    tue: 'strength',
+    wed: 'strength',
+    thu: 'stamina',
+    fri: 'strength',
+    sat: 'strength',
+    sun: 'stamina',
+  },
   rotation: ['P', 'L', 'G'],
   weeklyEffort: [3, 2, 2, 2, 1, 1],
   templates: {
@@ -81,8 +118,19 @@ const pushPullLegs = (id: string, startDate: string): Block => ({
     ]),
   },
   staminaDays: {
-    thu: { targetMin: 30, maxMin: 40, activities: ['Bike', 'Incline treadmill', 'Rower'], note: 'Zone 2.', checklist: ['10 min mobility'] },
-    sun: { targetMin: 30, activities: ['Walk', 'Bike'], note: 'Easy recovery cardio.', checklist: ['Hip mobility', 'Shoulder mobility'] },
+    thu: {
+      targetMin: 30,
+      maxMin: 40,
+      activities: ['Bike', 'Incline treadmill', 'Rower'],
+      note: 'Zone 2.',
+      checklist: ['10 min mobility'],
+    },
+    sun: {
+      targetMin: 30,
+      activities: ['Walk', 'Bike'],
+      note: 'Easy recovery cardio.',
+      checklist: ['Hip mobility', 'Shoulder mobility'],
+    },
   },
   notes: [
     'Five lift days cycle Push → Pull → Legs, so each workout comes around about every 3 days.',

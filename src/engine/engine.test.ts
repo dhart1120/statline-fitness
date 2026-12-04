@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, phase1Block } from '../data/phase1';
-import { computeBlockState, currentStreak, exerciseHistory, lastNote, rankFor, ringFor, type DayResult } from './block';
+import {
+  computeBlockState,
+  currentStreak,
+  type DayResult,
+  exerciseHistory,
+  lastCardioNote,
+  lastNote,
+  rankFor,
+  ringFor,
+} from './block';
 import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
@@ -23,7 +32,9 @@ const entry = (exerciseId: string, s: Entry['sets'], extra: Partial<Entry> = {})
 
 describe('schedule', () => {
   it('rotates templates A/B/A then B/A/B across Mon/Wed/Fri', () => {
-    const lifts = blockDays(block).filter((d) => d.kind === 'strength').slice(0, 6);
+    const lifts = blockDays(block)
+      .filter((d) => d.kind === 'strength')
+      .slice(0, 6);
     expect(lifts.map((d) => d.template?.id)).toEqual(['A', 'B', 'A', 'B', 'A', 'B']);
     expect(lifts.map((d) => d.weekday)).toEqual(['mon', 'wed', 'fri', 'mon', 'wed', 'fri']);
   });
@@ -116,15 +127,23 @@ describe('scoreEntry', () => {
 
   it('scores a one-day swap as completion with no bonus', () => {
     const rx = prescribe(legPress, ex['smith-squat']!);
-    const r = scoreEntry(legPress, ex['smith-squat']!, entry('smith-squat', sets(95, 12, 12, 12), { swap: 'oneDay' }), rx);
+    const r = scoreEntry(
+      legPress,
+      ex['smith-squat']!,
+      entry('smith-squat', sets(95, 12, 12, 12), { swap: 'oneDay' }),
+      rx,
+    );
     expect(r).toEqual({ score: 1, bonus: 0 });
   });
 
   it('lets timed holds progress by seconds (5 s = one unit)', () => {
     const plank: PlannedExercise = { id: 'A6', exerciseId: 'plank', sets: 2, min: 30, max: 45 };
-    const p = ex['plank']!;
+    const p = ex.plank!;
     const rx = prescribe(plank, p, entry('plank', [{ seconds: 30 }, { seconds: 30 }]));
-    expect(scoreEntry(plank, p, entry('plank', [{ seconds: 40 }, { seconds: 30 }]), rx)).toEqual({ score: 1, bonus: 0.5 });
+    expect(scoreEntry(plank, p, entry('plank', [{ seconds: 40 }, { seconds: 30 }]), rx)).toEqual({
+      score: 1,
+      bonus: 0.5,
+    });
   });
 });
 
@@ -260,7 +279,9 @@ describe('plan edits do not rewrite history', () => {
 
   it('keeps rotating templates across a rotation change', () => {
     const edited = withScheduleChange(block, block.slots, ['B'], addDays(START, 7));
-    const lifts = blockDays(edited).filter((d) => d.kind === 'strength').slice(0, 6);
+    const lifts = blockDays(edited)
+      .filter((d) => d.kind === 'strength')
+      .slice(0, 6);
     expect(lifts.map((d) => d.template?.id)).toEqual(['A', 'B', 'A', 'B', 'B', 'B']);
   });
 
@@ -276,7 +297,10 @@ describe('plan edits do not rewrite history', () => {
       checklist: mobility,
       staminaPlan: block.staminaDays.tue,
     };
-    const harder = { ...block, staminaDays: { ...block.staminaDays, tue: { ...block.staminaDays.tue!, targetMin: 60 } } };
+    const harder = {
+      ...block,
+      staminaDays: { ...block.staminaDays, tue: { ...block.staminaDays.tue!, targetMin: 60 } },
+    };
     const state = computeBlockState(harder, [session], ex, { today: tue, minutes: 600 });
     expect(state.days[1]!.status).toBe('full');
   });
@@ -302,7 +326,10 @@ describe('plan edits do not rewrite history', () => {
     };
     // Add a new exercise to Day A after the fact.
     const extra: PlannedExercise = { id: 'A7', exerciseId: 'db-curl', sets: 2, min: 10, max: 12 };
-    const edited = { ...block, templates: { ...block.templates, A: { ...dayA, exercises: [...dayA.exercises, extra] } } };
+    const edited = {
+      ...block,
+      templates: { ...block.templates, A: { ...dayA, exercises: [...dayA.exercises, extra] } },
+    };
     const state = computeBlockState(edited, [session], ex, { today: START, minutes: 600 });
     expect(state.days[0]!.best!.result.score).toBe(1);
   });
@@ -318,7 +345,9 @@ describe('weekly XP budgets', () => {
   it('still totals 1000 XP for perfect attendance after a schedule change', () => {
     const edited = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 7));
     const days = blockDays(edited);
-    const total = days.filter((d) => d.kind === 'strength').reduce((sum, d) => sum + baseXp(edited, 'strength', d.week, days), 0);
+    const total = days
+      .filter((d) => d.kind === 'strength')
+      .reduce((sum, d) => sum + baseXp(edited, 'strength', d.week, days), 0);
     expect(total).toBeCloseTo(1000);
   });
 });
@@ -373,7 +402,10 @@ describe('multiple blocks', () => {
   });
 
   it('lists exercise history newest first across blocks', () => {
-    const h = exerciseHistory('leg-press', [liftSession(block.id, START, 10), liftSession('phase-2', '2027-01-18', 12)]);
+    const h = exerciseHistory('leg-press', [
+      liftSession(block.id, START, 10),
+      liftSession('phase-2', '2027-01-18', 12),
+    ]);
     expect(h.map((x) => x.session.windowDate)).toEqual(['2027-01-18', START]);
   });
 
@@ -407,11 +439,40 @@ describe('multiple blocks', () => {
     expect(lastNote('leg-press', [b, a])).toEqual({ date: addDays(START, 7), note: 'seat 5, felt easy' });
     expect(lastNote(a.entries[1]!.exerciseId, [a, b])).toBeUndefined();
   });
+
+  it('finds the latest cardio note for an activity', () => {
+    const cardio = (date: string, activity: string, note?: string): Session => ({
+      id: `c-${date}-${activity}`,
+      blockId: block.id,
+      windowDate: date,
+      loggedAt: `${date}T07:00:00Z`,
+      stat: 'stamina',
+      entries: [],
+      cardio: { minutes: 30, activity, note },
+    });
+    const lift = liftSession(block.id, addDays(START, 14), 10);
+    lift.entries[0]!.note = 'not cardio';
+    const sessions = [
+      cardio(addDays(START, 8), 'Bike', 'resistance 6'),
+      cardio(START, 'Bike', 'resistance 4'),
+      cardio(addDays(START, 9), 'Bike', '  '),
+      cardio(addDays(START, 10), 'Walk', 'hilly route'),
+      cardio(addDays(START, 11), 'Bike'),
+      lift,
+    ];
+    expect(lastCardioNote('Bike', sessions)).toEqual({ date: addDays(START, 8), note: 'resistance 6' });
+    expect(lastCardioNote('Walk', sessions)).toEqual({ date: addDays(START, 10), note: 'hilly route' });
+    expect(lastCardioNote('Rower', sessions)).toBeUndefined();
+    expect(lastCardioNote('Bike', [])).toBeUndefined();
+  });
 });
 
 describe('streak', () => {
-  const day = (date: string, status: DayResult['status'], kind: 'strength' | 'stamina' | 'rest' = 'strength'): DayResult =>
-    ({ day: { date, kind }, status, xp: 0, base: 0 }) as unknown as DayResult;
+  const day = (
+    date: string,
+    status: DayResult['status'],
+    kind: 'strength' | 'stamina' | 'rest' = 'strength',
+  ): DayResult => ({ day: { date, kind }, status, xp: 0, base: 0 }) as unknown as DayResult;
 
   it('counts credited workouts back from today, skipping rest days and an open today', () => {
     const days = [
@@ -430,6 +491,9 @@ describe('streak', () => {
   });
 
   it('ignores future days', () => {
-    expect(currentStreak([day('2026-12-01', 'full'), day('2026-12-09', 'upcoming')], '2026-12-02')).toEqual({ count: 1, since: '2026-12-01' });
+    expect(currentStreak([day('2026-12-01', 'full'), day('2026-12-09', 'upcoming')], '2026-12-02')).toEqual({
+      count: 1,
+      since: '2026-12-01',
+    });
   });
 });

@@ -1,9 +1,9 @@
 import type { User } from 'firebase/auth';
-import { collection, doc, onSnapshot, writeBatch, type DocumentReference, type WriteBatch } from 'firebase/firestore';
+import { collection, type DocumentReference, doc, onSnapshot, type WriteBatch, writeBatch } from 'firebase/firestore';
 import type { Session } from '../engine/types';
 import { firestore } from './firebase';
-import { migrate, nullBackend, seed, setData, type Backend } from './store';
-import { metaOf, syncDiff, type Meta } from './syncDiff';
+import { type Backend, migrate, nullBackend, seed, setData } from './store';
+import { type Meta, metaOf, syncDiff } from './syncDiff';
 
 /**
  * Firestore layout, one tree per user (see firestore.rules):
@@ -11,10 +11,7 @@ import { metaOf, syncDiff, type Meta } from './syncDiff';
  *   users/{uid}/sessions/{id}   one document per logged session
  * Firestore's offline cache makes writes apply locally right away and sync when online.
  */
-export type SyncState =
-  | { status: 'loading' }
-  | { status: 'ready' }
-  | { status: 'error'; message: string };
+export type SyncState = { status: 'loading' } | { status: 'ready' } | { status: 'error'; message: string };
 
 const BATCH_LIMIT = 450;
 
@@ -27,7 +24,7 @@ function refs(uid: string) {
 function run(ops: ((b: WriteBatch) => void)[]) {
   for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
     const batch = writeBatch(firestore());
-    ops.slice(i, i + BATCH_LIMIT).forEach((op) => op(batch));
+    for (const op of ops.slice(i, i + BATCH_LIMIT)) op(batch);
     // Resolves only once the server has it; the local cache is already updated.
     batch.commit().catch((e) => console.error('Sync failed', e));
   }
@@ -67,14 +64,22 @@ export function startSync(user: User, onState: (s: SyncState) => void): () => vo
   };
   const fail = (e: Error) => onState({ status: 'error', message: e.message });
 
-  const offUser = onSnapshot(r.user, (snap) => {
-    meta = snap.exists() ? (snap.data() as Meta) : null;
-    emit();
-  }, fail);
-  const offSessions = onSnapshot(r.sessions, (snap) => {
-    sessions = snap.docs.map((d) => d.data() as Session);
-    emit();
-  }, fail);
+  const offUser = onSnapshot(
+    r.user,
+    (snap) => {
+      meta = snap.exists() ? (snap.data() as Meta) : null;
+      emit();
+    },
+    fail,
+  );
+  const offSessions = onSnapshot(
+    r.sessions,
+    (snap) => {
+      sessions = snap.docs.map((d) => d.data() as Session);
+      emit();
+    },
+    fail,
+  );
 
   return () => {
     offUser();

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { computeBlockState } from './engine/block';
-import type { Stat } from './engine/types';
 import { useAppData } from './data/store';
 import { useClock } from './data/useClock';
-import { Icon, Toast } from './ui/components';
-import { TodayScreen } from './screens/Today';
+import { computeBlockState } from './engine/block';
+import type { Stat } from './engine/types';
 import { HistoryScreen } from './screens/History';
-import { SettingsScreen } from './screens/Settings';
-import { PlanScreen } from './screens/plan/PlanScreen';
-import { LogStrength } from './screens/LogStrength';
 import { LogStamina } from './screens/LogStamina';
+import { LogStrength } from './screens/LogStrength';
+import { PlanScreen } from './screens/plan/PlanScreen';
+import { SettingsScreen } from './screens/Settings';
+import { TodayScreen } from './screens/Today';
+import { Icon, Toast } from './ui/components';
 
 type Tab = 'today' | 'history' | 'plan' | 'settings';
 /** What the logger is open on: a stat on a day, optionally editing an existing session. */
@@ -34,6 +34,7 @@ export default function App() {
 
   const block = data.blocks.find((b) => b.id === data.activeBlockId)!;
   const exercises = useMemo(() => Object.fromEntries(data.exercises.map((e) => [e.id, e])), [data.exercises]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recompute when the clock's day or minute changes, not on every new clock object
   const state = useMemo(
     () => computeBlockState(block, data.sessions, exercises, clock, data.profile.windowEnd),
     [block, data.sessions, exercises, clock.today, clock.minutes, data.profile.windowEnd],
@@ -54,7 +55,10 @@ export default function App() {
   const logCtx = logBlock && {
     ...ctx,
     block: logBlock,
-    state: logBlock.id === block.id ? state : computeBlockState(logBlock, data.sessions, exercises, clock, data.profile.windowEnd),
+    state:
+      logBlock.id === block.id
+        ? state
+        : computeBlockState(logBlock, data.sessions, exercises, clock, data.profile.windowEnd),
     date: logging!.date,
     existing: data.sessions.find((s) => s.id === logging!.sessionId),
   };
@@ -66,35 +70,44 @@ export default function App() {
   return (
     <>
       {toast && (
-        <Toast title={toast.title} body={toast.body} color={toast.stat === 'strength' ? 'var(--strength)' : 'var(--stamina)'} />
+        <Toast
+          title={toast.title}
+          body={toast.body}
+          color={toast.stat === 'strength' ? 'var(--strength)' : 'var(--stamina)'}
+        />
       )}
       {logCtx && logging!.stat === 'strength' && <LogStrength {...logCtx} onClose={closeLog} onDone={setToast} />}
       {logCtx && logging!.stat === 'stamina' && <LogStamina {...logCtx} onClose={closeLog} onDone={setToast} />}
       {/* Kept mounted (just hidden) while logging so screens keep their place. */}
       <div style={{ display: logCtx ? 'none' : undefined }}>
-        <>
-          <div className="app">
-            {tab === 'today' && <TodayScreen {...ctx} onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })} onPlans={() => setTab('plan')} onSettings={() => setTab('settings')} />}
-            {tab === 'history' && <HistoryScreen {...ctx} onLog={openLog} />}
-            {tab === 'plan' && <PlanScreen {...ctx} />}
-            {tab === 'settings' && <SettingsScreen {...ctx} />}
-          </div>
-          <nav className="tabbar">
-            {(
-              [
-                ['today', 'Today', Icon.home()],
-                ['history', 'History', Icon.calendar()],
-                ['plan', 'Plan', Icon.list()],
-                ['settings', 'Settings', Icon.gear()],
-              ] as const
-            ).map(([id, label, icon]) => (
-              <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-                {icon}
-                {label}
-              </button>
-            ))}
-          </nav>
-        </>
+        <div className="app">
+          {tab === 'today' && (
+            <TodayScreen
+              {...ctx}
+              onLog={(stat, sessionId) => openLog({ stat, blockId: block.id, date: clock.today, sessionId })}
+              onPlans={() => setTab('plan')}
+              onSettings={() => setTab('settings')}
+            />
+          )}
+          {tab === 'history' && <HistoryScreen {...ctx} onLog={openLog} />}
+          {tab === 'plan' && <PlanScreen {...ctx} />}
+          {tab === 'settings' && <SettingsScreen {...ctx} />}
+        </div>
+        <nav className="tabbar">
+          {(
+            [
+              ['today', 'Today', Icon.home()],
+              ['history', 'History', Icon.calendar()],
+              ['plan', 'Plan', Icon.list()],
+              ['settings', 'Settings', Icon.gear()],
+            ] as const
+          ).map(([id, label, icon]) => (
+            <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+              {icon}
+              {label}
+            </button>
+          ))}
+        </nav>
       </div>
     </>
   );

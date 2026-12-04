@@ -1,7 +1,7 @@
 import type { AppCtx } from '../App';
-import { localDate } from '../engine/dates';
-import { store } from '../data/store';
 import { cloudEnabled, currentUser, signOut } from '../data/firebase';
+import { store } from '../data/store';
+import { localDate } from '../engine/dates';
 import { testingTools } from '../flags';
 
 export function SettingsScreen({ data, block }: AppCtx) {
@@ -53,11 +53,21 @@ export function SettingsScreen({ data, block }: AppCtx) {
       <div className="card">
         <div className="form-row">
           <label htmlFor="ws">Opens</label>
-          <input id="ws" type="time" value={p.windowStart} onChange={(e) => store.updateProfile({ windowStart: e.target.value })} />
+          <input
+            id="ws"
+            type="time"
+            value={p.windowStart}
+            onChange={(e) => store.updateProfile({ windowStart: e.target.value })}
+          />
         </div>
         <div className="form-row">
           <label htmlFor="we">Closes</label>
-          <input id="we" type="time" value={p.windowEnd} onChange={(e) => store.updateProfile({ windowEnd: e.target.value })} />
+          <input
+            id="we"
+            type="time"
+            value={p.windowEnd}
+            onChange={(e) => store.updateProfile({ windowEnd: e.target.value })}
+          />
         </div>
       </div>
 
@@ -90,7 +100,9 @@ export function SettingsScreen({ data, block }: AppCtx) {
                 type="checkbox"
                 checked={!!override}
                 onChange={(e) =>
-                  store.updateProfile({ clockOverride: e.target.checked ? { date: localDate(), time: '08:00' } : undefined })
+                  store.updateProfile({
+                    clockOverride: e.target.checked ? { date: localDate(), time: '08:00' } : undefined,
+                  })
                 }
               />
             </div>
@@ -102,7 +114,9 @@ export function SettingsScreen({ data, block }: AppCtx) {
                     id="ovd"
                     type="date"
                     value={override.date}
-                    onChange={(e) => e.target.value && store.updateProfile({ clockOverride: { ...override, date: e.target.value } })}
+                    onChange={(e) =>
+                      e.target.value && store.updateProfile({ clockOverride: { ...override, date: e.target.value } })
+                    }
                   />
                 </div>
                 <div className="form-row">
@@ -111,7 +125,9 @@ export function SettingsScreen({ data, block }: AppCtx) {
                     id="ovt"
                     type="time"
                     value={override.time}
-                    onChange={(e) => e.target.value && store.updateProfile({ clockOverride: { ...override, time: e.target.value } })}
+                    onChange={(e) =>
+                      e.target.value && store.updateProfile({ clockOverride: { ...override, time: e.target.value } })
+                    }
                   />
                 </div>
               </>

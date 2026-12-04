@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { LogProps } from '../App';
-import { computeBlockState } from '../engine/block';
+import { newId, store } from '../data/store';
+import { windowInfo } from '../data/useClock';
+import { chronological, computeBlockState, lastCardioNote } from '../engine/block';
 import { blockDay } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
 import type { Session } from '../engine/types';
-import { newId, store } from '../data/store';
-import { windowInfo } from '../data/useClock';
 import { Icon, rankLabel } from '../ui/components';
 import { fmtDate } from './Today';
 
@@ -17,6 +17,14 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
   const [minutes, setMinutes] = useState(existing?.cardio?.minutes ?? plan.targetMin);
   const [activity, setActivity] = useState(existing?.cardio?.activity ?? plan.activities[0] ?? 'Cardio');
   const [checks, setChecks] = useState<Record<string, boolean>>(existing?.checklist ?? {});
+  const [note, setNote] = useState(existing?.cardio?.note ?? '');
+  const [noteOpen, setNoteOpen] = useState(!!existing?.cardio?.note);
+  // Earlier days only, as for strength notes: an edited session never shows its own note back.
+  const prior = useMemo(
+    () => data.sessions.filter((s) => s.windowDate < date).sort(chronological),
+    [data.sessions, date],
+  );
+  const prevNote = lastCardioNote(activity, prior);
   const win = windowInfo(clock, data.profile.windowStart, data.profile.windowEnd);
   // Only a new session for today is held to the window; back-filled days count as logged on time.
   const outsideWindow = existing ? !!existing.outsideWindow : today && win.state !== 'open';
@@ -31,11 +39,11 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
       stat: 'stamina',
       outsideWindow,
       entries: [],
-      cardio: { minutes, activity },
+      cardio: { minutes, activity, note: note.trim() || undefined },
       checklist: checks,
       staminaPlan: plan,
     }),
-    [minutes, activity, checks, block.id, date, outsideWindow, plan, existing],
+    [minutes, activity, note, checks, block.id, date, outsideWindow, plan, existing],
   );
   const preview = scoreSession(session, day, base, exercises, []);
 
@@ -88,22 +96,53 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
             ))}
           </div>
           <div className="stepper">
-            <button onClick={() => step(-5)} aria-label="Minus 5 minutes">−</button>
+            <button onClick={() => step(-5)} aria-label="Minus 5 minutes">
+              −
+            </button>
             <div className="val">
               <input
                 inputMode="numeric"
                 value={minutes}
                 onChange={(e) => setMinutes(Number(e.target.value.replace(/\D/g, '')) || 0)}
-                style={{ width: 100, background: 'none', border: 0, textAlign: 'center', fontSize: 44, fontWeight: 700 }}
+                style={{
+                  width: 100,
+                  background: 'none',
+                  border: 0,
+                  textAlign: 'center',
+                  fontSize: 44,
+                  fontWeight: 700,
+                }}
                 aria-label="Minutes"
               />
               <small>minutes</small>
             </div>
-            <button onClick={() => step(5)} aria-label="Plus 5 minutes">+</button>
+            <button onClick={() => step(5)} aria-label="Plus 5 minutes">
+              +
+            </button>
           </div>
           <p className="note" style={{ textAlign: 'center', margin: 0 }}>
             Target {plan.targetMin} min{plan.maxMin ? ` · bonus up to ${plan.maxMin} min` : ''}
           </p>
+          {prevNote && (
+            <div className="prev-note">
+              <span>Note · {fmtDate(prevNote.date)}</span>
+              {prevNote.note}
+            </div>
+          )}
+          {noteOpen ? (
+            <textarea
+              className="ex-note"
+              rows={2}
+              placeholder="Note for next time (resistance, incline, how it felt…)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              aria-label="Cardio note"
+            />
+          ) : (
+            <button className="btn ghost small" onClick={() => setNoteOpen(true)} style={{ marginTop: 8 }}>
+              + Note
+            </button>
+          )}
         </div>
 
         {plan.checklist.length > 0 && (
@@ -111,16 +150,18 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
             <div className="section-label">Also today — required for full credit</div>
             <div className="card">
               {plan.checklist.map((c) => (
-                <div
+                <button
+                  type="button"
                   key={c}
                   className={`check-item ${checks[c] ? 'on' : ''}`}
-                  role="checkbox"
-                  aria-checked={!!checks[c]}
+                  aria-pressed={!!checks[c]}
                   onClick={() => setChecks((x) => ({ ...x, [c]: !x[c] }))}
                 >
-                  <div className="box">{checks[c] && Icon.check(16)}</div>
+                  <span className="box" aria-hidden="true">
+                    {checks[c] && Icon.check(16)}
+                  </span>
                   {c}
-                </div>
+                </button>
               ))}
             </div>
           </>
@@ -130,7 +171,10 @@ export function LogStamina({ data, block, exercises, state, clock, date, existin
         <div className="inner">
           {outsideWindow && <div className="warn-box">Outside the workout window — this session won’t earn XP.</div>}
           <button className="btn block stamina" onClick={finish} style={{ marginTop: 0 }}>
-            {past ? 'Save' : 'Finish'} · {preview.tier === 'none' ? 'no credit' : `${preview.tier === 'partial' ? 'partial · ' : ''}+${Math.round(preview.xp)} XP`}
+            {past ? 'Save' : 'Finish'} ·{' '}
+            {preview.tier === 'none'
+              ? 'no credit'
+              : `${preview.tier === 'partial' ? 'partial · ' : ''}+${Math.round(preview.xp)} XP`}
           </button>
         </div>
       </div>

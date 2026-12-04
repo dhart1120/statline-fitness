@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!!**/dist", "!!**/dev-dist", "!**/package-lock.json", "!tasks", "!**/*.md", "!firebase.json"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // With noUncheckedIndexedAccess, `!` after a lookup known to exist is the house idiom.
+        "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        // Keys are only array indexes for fixed, positional lists (weekday headers, week rows).
+        "noArrayIndexKey": "off"
+      },
+      "a11y": {
+        // The app has no <form>, so a button's default type="submit" never submits anything.
+        "useButtonType": "off",
+        // Icons are decorative and sit next to text or inside buttons with an aria-label.
+        "noSvgWithoutTitle": "off"
+      }
+    }
+  },
+  "css": {
+    "linter": {
+      "enabled": true
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.css"],
+      "linter": {
+        // styles.css is ordered by screen, not by specificity.
+        "rules": { "style": { "noDescendingSpecificity": "off" } }
+      }
+    }
+  ],
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

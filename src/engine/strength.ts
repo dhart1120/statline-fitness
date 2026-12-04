@@ -27,10 +27,7 @@ const isLoaded = (exercise: Exercise) => exercise.type === 'weighted_reps';
  * Most recent on-plan performance of an exercise in `sessions` (chronological, all earlier than
  * the session being scored). One-day swaps never count as history.
  */
-export function lastPerformance(
-  exerciseId: string,
-  sessions: Session[],
-): Entry | undefined {
+export function lastPerformance(exerciseId: string, sessions: Session[]): Entry | undefined {
   for (let i = sessions.length - 1; i >= 0; i--) {
     const entry = sessions[i]!.entries.find(
       (e) => e.exerciseId === exerciseId && e.swap === 'none' && !e.skipped && workingSets(e).length > 0,
@@ -56,7 +53,13 @@ export function prescribe(planned: PlannedExercise, exercise: Exercise, last?: E
     if (exercise.maxLoad === undefined || lastLoad < exercise.maxLoad) {
       return { kind: 'jump', load: lastLoad, targets: Array(n).fill(planned.min), atMax: false, last: lastValues };
     }
-    return { kind: 'progress', load: lastLoad, targets: pad(lastValues, n, planned.min), atMax: true, last: lastValues };
+    return {
+      kind: 'progress',
+      load: lastLoad,
+      targets: pad(lastValues, n, planned.min),
+      atMax: true,
+      last: lastValues,
+    };
   }
   return { kind: 'progress', load: lastLoad, targets: pad(lastValues, n, planned.min), atMax: false, last: lastValues };
 }
