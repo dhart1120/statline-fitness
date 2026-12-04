@@ -2,7 +2,8 @@ import type { User } from 'firebase/auth';
 import { collection, doc, onSnapshot, writeBatch, type DocumentReference, type WriteBatch } from 'firebase/firestore';
 import type { Session } from '../engine/types';
 import { firestore } from './firebase';
-import { migrate, nullBackend, seed, setData, type AppData, type Backend } from './store';
+import { migrate, nullBackend, seed, setData, type Backend } from './store';
+import { metaOf, syncDiff, type Meta } from './syncDiff';
 
 /**
  * Firestore layout, one tree per user (see firestore.rules):
@@ -10,14 +11,11 @@ import { migrate, nullBackend, seed, setData, type AppData, type Backend } from 
  *   users/{uid}/sessions/{id}   one document per logged session
  * Firestore's offline cache makes writes apply locally right away and sync when online.
  */
-type Meta = Omit<AppData, 'sessions'>;
-
 export type SyncState =
   | { status: 'loading' }
   | { status: 'ready' }
   | { status: 'error'; message: string };
 
-const metaOf = ({ sessions: _s, ...meta }: AppData): Meta => meta;
 const BATCH_LIMIT = 450;
 
 function refs(uid: string) {
@@ -38,19 +36,11 @@ function run(ops: ((b: WriteBatch) => void)[]) {
 function backendFor(user: DocumentReference, sessionsPath: ReturnType<typeof refs>['sessions']): Backend {
   return {
     persist(prev, next) {
+      const { meta, upserts, deletes } = syncDiff(prev, next);
       const ops: ((b: WriteBatch) => void)[] = [];
-      const metaChanged =
-        prev.profile !== next.profile ||
-        prev.exercises !== next.exercises ||
-        prev.blocks !== next.blocks ||
-        prev.activeBlockId !== next.activeBlockId;
-      if (metaChanged) ops.push((b) => b.set(user, metaOf(next)));
-      const before = new Map(prev.sessions.map((s) => [s.id, s]));
-      for (const s of next.sessions) {
-        if (before.get(s.id) !== s) ops.push((b) => b.set(doc(sessionsPath, s.id), s));
-        before.delete(s.id);
-      }
-      for (const id of before.keys()) ops.push((b) => b.delete(doc(sessionsPath, id)));
+      if (meta) ops.push((b) => b.set(user, meta));
+      for (const s of upserts) ops.push((b) => b.set(doc(sessionsPath, s.id), s));
+      for (const id of deletes) ops.push((b) => b.delete(doc(sessionsPath, id)));
       if (ops.length) run(ops);
     },
   };

@@ -15,21 +15,16 @@ npm run build      # typecheck + production build to dist/
 ```
 
 Settings → Testing → "Pretend date/time" lets you jump the clock to try misses and progression.
+It only shows with `VITE_TESTING_TOOLS=true` (copy `.env.example` to `.env.development.local`).
 
 ## Layout
 
 - `src/engine/` — pure scoring logic (schedule, double progression, tiers, XP ledger, ranks). No React.
-- `src/data/` — local persistence (localStorage for now), Phase 1 seed plan, clock/window helpers.
+- `src/data/` — the app store, Firestore sync (localStorage in local-only mode), seed plans, clock/window helpers.
 - `src/screens/` — Today, workout loggers, History calendar, Plan editor, Settings.
 
-## Deploy (Firebase Hosting)
+## Deploy
 
-```powershell
-npm install -g firebase-tools
-firebase login
-firebase use --add   # pick or create your project
-npm run build
-firebase deploy --only hosting
-```
+Firebase Hosting, Auth and Firestore: see [docs/DEPLOY.md](docs/DEPLOY.md). Then `npm run deploy`.
 
 On iPhone: open the site in Safari → Share → Add to Home Screen.

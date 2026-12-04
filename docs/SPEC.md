@@ -341,7 +341,7 @@ that same plan week, and changing plan length rescales every week's budget.
 4. **Plan** — schedule, rotation, workouts, cardio days, plan length/effort, exercise library (§10a).
 5. **Progress** — per-exercise load/rep history, plan history with final ranks,
    achievements.
-6. **Settings** — profile, bodyweight, window times, sign-out.
+6. **Settings** — profile, window times, sign-out.
 
 ---
 
@@ -466,4 +466,4 @@ next: Phase 2 — Push/Pull/Legs ×2 (to be defined)
    days be all-or-nothing?
 5. **Window defaults.** Whole day (04:00–23:59) or a tighter personal window
    (e.g. 05:00–09:00) for more game-like pressure?
-6. **App name.**
+6. ~~**App name.**~~ Resolved: Statline.
