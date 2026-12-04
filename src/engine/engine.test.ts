@@ -708,14 +708,17 @@ describe('legacy conversion', () => {
 describe('workoutInUse', () => {
   const b: Block = { ...block, rotation: ['A', 'B'], cycle: [{ strength: 'A', stamina: 'c1' }], scheduleChanges: [] };
 
-  it('finds a workout in the base cycle, a schedule change, or a weekday rotation', () => {
+  it('finds a workout in the base cycle or a schedule change', () => {
     expect(workoutInUse(b, 'strength', 'A')).toBe(true);
     expect(workoutInUse(b, 'stamina', 'c1')).toBe(true);
-    expect(workoutInUse(b, 'strength', 'B')).toBe(true); // still in the legacy rotation
-    expect(workoutInUse({ ...b, rotation: [] }, 'strength', 'B')).toBe(false);
     expect(workoutInUse(b, 'stamina', 'A')).toBe(false); // ids are per stat
     const later = withCycleChange(b, [{ stamina: 'c2' }], addDays(START, 3));
     expect(workoutInUse(later, 'stamina', 'c2')).toBe(true);
+  });
+
+  it('ignores the old rotation of a converted plan, but not of an unconverted one', () => {
+    expect(workoutInUse(b, 'strength', 'B')).toBe(false);
+    expect(workoutInUse({ ...b, cycle: undefined }, 'strength', 'B')).toBe(true);
   });
 });
 
@@ -774,6 +777,23 @@ describe('days with several sessions', () => {
     expect(d.stats.stamina).toMatchObject({ status: 'full', base: 1000 / 6 / 3 });
     expect(d.status).toBe('full');
     expect(d.xp).toBeCloseTo(d.stats.strength!.xp + d.stats.stamina!.xp);
+  });
+
+  it('marks the day partial when one session is full and the other partial', () => {
+    const skipped = { ...cardio(tue), checklist: {} }; // checklist not done: partial
+    const state = computeBlockState(mixed, [lift(tue), skipped], ex, { today: tue, minutes: 1200 });
+    const d = state.days[1]!;
+    expect(d.stats.strength!.status).toBe('full');
+    expect(d.stats.stamina!.status).toBe('partial');
+    expect(d.status).toBe('partial');
+  });
+
+  it('gives no XP for a session of a stat the day does not schedule', () => {
+    const state = computeBlockState(mixed, [lift(START), cardio(START)], ex, { today: START, minutes: 1200 });
+    const d = state.days[0]!;
+    expect(d.stats.stamina).toBeUndefined();
+    expect(d.status).toBe('full');
+    expect(d.xp).toBeCloseTo(d.stats.strength!.xp);
   });
 
   it('marks the day missed when any session is missed', () => {

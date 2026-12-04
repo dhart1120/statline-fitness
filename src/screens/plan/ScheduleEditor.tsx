@@ -53,6 +53,9 @@ export function ScheduleEditor({ block, today, from }: { block: Block; today: st
   };
 
   const label = (i: number) => (weekly ? WD_SHORT[WEEK[i % 7]!] : `Day ${i + 1}`);
+  /** Accessible name for one of a row's pickers, e.g. "Fri week 1 lift, today". */
+  const pickerName = (i: number, what: string) =>
+    `${label(i)}${weekly && len > 7 ? ` week ${Math.floor(i / 7) + 1}` : ''} ${what}${i === todayIdx ? ', today' : ''}`;
 
   return (
     <div className="card">
@@ -96,7 +99,7 @@ export function ScheduleEditor({ block, today, from }: { block: Block; today: st
 
       <div className="cycle">
         {cycle.map((d, i) => {
-          const rest = !d.strength && !d.stamina;
+          const rest = d.strength === undefined && d.stamina === undefined;
           return (
             <Fragment key={i}>
               {weekly && len > 7 && i % 7 === 0 && <div className="cycle-week">Week {i / 7 + 1}</div>}
@@ -107,7 +110,7 @@ export function ScheduleEditor({ block, today, from }: { block: Block; today: st
                 </span>
                 <select
                   value={d.strength ?? ''}
-                  aria-label={`${label(i)}${weekly && len > 7 ? ` week ${Math.floor(i / 7) + 1}` : ''} lift`}
+                  aria-label={pickerName(i, 'lift')}
                   onChange={(e) => setDay(i, 'strength', e.target.value)}
                 >
                   <option value="">-</option>
@@ -119,7 +122,7 @@ export function ScheduleEditor({ block, today, from }: { block: Block; today: st
                 </select>
                 <select
                   value={d.stamina ?? ''}
-                  aria-label={`${label(i)}${weekly && len > 7 ? ` week ${Math.floor(i / 7) + 1}` : ''} cardio`}
+                  aria-label={pickerName(i, 'cardio')}
                   onChange={(e) => setDay(i, 'stamina', e.target.value)}
                 >
                   <option value="">-</option>

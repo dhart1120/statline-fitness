@@ -204,6 +204,10 @@ export const store = {
       cycle,
       scheduleChanges: [],
       endedOn: undefined,
+      // The copy is a new plan: it starts in cycle form only.
+      slots: undefined,
+      rotation: undefined,
+      staminaDays: undefined,
     };
     commit({ ...data, blocks: [...data.blocks, copy] });
     return copy;

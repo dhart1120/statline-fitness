@@ -248,7 +248,7 @@ export function HistoryScreen({ onLog, ...ctx }: AppCtx & { onLog: (t: LogTarget
               <button
                 key={date}
                 className={`day k-${dayKind(c)} s-${c.status} ${isToday ? 'today' : ''}`}
-                aria-label={isToday ? `Today, ${fmtDate(date)}` : fmtDate(date)}
+                aria-label={`${isToday ? 'Today, ' : ''}${fmtDate(date)}, ${STATUS_LABEL[c.status]}`}
                 onClick={() => {
                   setSelected({ date, blockId: hit.block.id });
                   scrollTop();
@@ -342,7 +342,7 @@ function DayDetail({
   const title =
     d.day.stats.length === 0
       ? 'Rest'
-      : d.day.stats.map((stat) => (stat === 'strength' ? d.day.template?.name : 'Cardio')).join(' + ');
+      : d.day.stats.map((stat) => (stat === 'strength' ? (d.day.template?.name ?? 'Workout') : 'Cardio')).join(' + ');
 
   return (
     <>
@@ -377,7 +377,8 @@ function DayDetail({
           <Fragment key={stat}>
             {d.day.stats.length > 1 && (
               <div className="section-label">
-                {stat === 'strength' ? d.day.template?.name : 'Cardio'} · {r ? STATUS_LABEL[r.status] : ''}
+                {stat === 'strength' ? (d.day.template?.name ?? 'Workout') : 'Cardio'} ·{' '}
+                {r ? STATUS_LABEL[r.status] : ''}
               </div>
             )}
             {sessions.map((session) => {

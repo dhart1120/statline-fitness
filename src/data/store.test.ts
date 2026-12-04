@@ -330,6 +330,15 @@ describe('plans', () => {
       expect(block('phase-1').templates.A!.exercises[0]!.sets).toBe(3);
     });
 
+    it('drops the weekday fields of a converted plan', () => {
+      load(fixture({ blocks: [weekdayPhase1(START)] }));
+      const copy = store.duplicateBlock('phase-1', 'p2', MID)!;
+      expect(copy.cycle).toHaveLength(14);
+      expect(copy.slots).toBeUndefined();
+      expect(copy.rotation).toBeUndefined();
+      expect(copy.staminaDays).toBeUndefined();
+    });
+
     it('returns undefined for an unknown plan and saves nothing', () => {
       expect(store.duplicateBlock('nope', 'p2', MID)).toBeUndefined();
       expect(saved).toHaveLength(0);

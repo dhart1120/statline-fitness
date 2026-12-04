@@ -71,12 +71,13 @@ export function withCycleChange(block: Block, cycle: CycleDay[], from: string): 
 
 /**
  * Is a workout scheduled anywhere in the plan — base cycle, any schedule change, or (for a weekday
- * plan) a lift rotation? Such workouts can't be deleted.
+ * plan not yet converted) a lift rotation? Such workouts can't be deleted. A converted plan keeps its
+ * old rotation, but nothing reads it, so it doesn't count.
  */
 export function workoutInUse(block: Block, stat: Stat, id: string): boolean {
   const cycles = [block.cycle, ...(block.scheduleChanges ?? []).map((c) => c.cycle)];
   if (cycles.some((c) => c?.some((d) => d[stat] === id))) return true;
-  if (stat !== 'strength') return false;
+  if (stat !== 'strength' || block.cycle) return false;
   return [block.rotation, ...(block.scheduleChanges ?? []).map((c) => c.rotation)].some((r) => r?.includes(id));
 }
 
