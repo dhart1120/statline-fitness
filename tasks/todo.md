@@ -7,7 +7,7 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
 
 ## Commit 1: Engine handles days with several sessions
 
-- [ ] Task 1: Per-stat day results in the engine
+- [x] Task 1: Per-stat day results in the engine
   - Acceptance:
     - `BlockDay` gains `stats: Stat[]` (built from the legacy `kind`; empty on rest days) and
       keeps a temporary `kind` so screens still compile.

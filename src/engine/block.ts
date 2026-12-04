@@ -6,15 +6,31 @@ import type { Block, Exercise, Session, Stat } from './types';
 
 export type DayStatus = 'rest' | 'upcoming' | 'open' | 'full' | 'partial' | 'missed';
 
-export interface DayResult {
-  day: BlockDay;
-  status: DayStatus;
-  /** XP change from this day (negative for a miss). */
+/** How one scheduled session on a day went. */
+export interface StatDayResult {
+  status: Exclude<DayStatus, 'rest'>;
+  /** XP change from this session (negative for a miss). */
   xp: number;
-  /** Base XP for a session on this day (0 on rest days). */
+  /** Base XP for this session. */
   base: number;
   best?: { session: Session; result: SessionResult };
 }
+
+export interface DayResult {
+  day: BlockDay;
+  /** `rest`, or the worst of the day's sessions: a day with any miss is a missed day. */
+  status: DayStatus;
+  /** Total XP change from this day's sessions. */
+  xp: number;
+  stats: Partial<Record<Stat, StatDayResult>>;
+  /** Legacy: the first scheduled session's base (0 on rest days). Being replaced by `stats`. */
+  base: number;
+  /** Legacy: the first scheduled session's best. Being replaced by `stats`. */
+  best?: { session: Session; result: SessionResult };
+}
+
+// Worst first: one miss makes the day missed; an unfinished session keeps it open.
+const SEVERITY: Record<StatDayResult['status'], number> = { missed: 0, open: 1, upcoming: 1, partial: 2, full: 3 };
 
 export interface StatState {
   xp: number;
@@ -65,23 +81,22 @@ export function computeBlockState(
   exercises: Record<string, Exercise>,
   clock: Clock,
   windowEnd = '23:59',
+  /** Precomputed days; tests use this to build schedules the plan model can't express yet. */
+  allDays: BlockDay[] = blockDays(block),
 ): BlockState {
   // All sessions (any block) in order: earlier blocks count as history for prescriptions.
   const sorted = [...sessions].sort(chronological);
-  const allDays = blockDays(block);
   // Weekly budgets come from the full planned schedule, so ending early doesn't inflate them.
   const plannedDays = block.endedOn ? blockDays({ ...block, endedOn: undefined }) : allDays;
   const baseFor = (stat: Stat, week: number) => baseXp(block, stat, week, plannedDays);
   const xp: Record<Stat, number> = { strength: 0, stamina: 0 };
   const endMin = parseTime(windowEnd);
 
-  const days = allDays.map((day): DayResult => {
-    if (day.kind === 'rest') return { day, status: 'rest', xp: 0, base: 0 };
-    const stat = day.kind;
+  const scoreStat = (day: BlockDay, stat: Stat): StatDayResult => {
     const base = baseFor(stat, day.week);
     const closed = day.date < clock.today || (day.date === clock.today && clock.minutes > endMin);
 
-    let best: DayResult['best'];
+    let best: StatDayResult['best'];
     sorted.forEach((session, i) => {
       if (session.blockId !== block.id || session.windowDate !== day.date || session.stat !== stat) return;
       const result = scoreSession(session, day, base, exercises, sorted.slice(0, i));
@@ -91,14 +106,25 @@ export function computeBlockState(
     if (best && best.result.tier !== 'none') {
       const before = xp[stat];
       xp[stat] = before + best.result.xp;
-      return { day, status: best.result.tier, xp: xp[stat] - before, base, best };
+      return { status: best.result.tier, xp: xp[stat] - before, base, best };
     }
     if (closed) {
       const before = xp[stat];
       xp[stat] = Math.max(0, before - base * MISS_PENALTY_FRACTION);
-      return { day, status: 'missed', xp: xp[stat] - before, base, best };
+      return { status: 'missed', xp: xp[stat] - before, base, best };
     }
-    return { day, status: day.date === clock.today ? 'open' : 'upcoming', xp: 0, base, best };
+    return { status: day.date === clock.today ? 'open' : 'upcoming', xp: 0, base, best };
+  };
+
+  const days = allDays.map((day): DayResult => {
+    if (day.stats.length === 0) return { day, status: 'rest', xp: 0, stats: {}, base: 0 };
+    const stats: DayResult['stats'] = {};
+    for (const stat of day.stats) stats[stat] = scoreStat(day, stat);
+    const results = day.stats.map((s) => stats[s]!);
+    const worst = results.reduce((a, b) => (SEVERITY[b.status] < SEVERITY[a.status] ? b : a));
+    const first = results[0]!;
+    const xpSum = results.reduce((sum, r) => sum + r.xp, 0);
+    return { day, status: worst.status, xp: xpSum, stats, base: first.base, best: first.best };
   });
 
   // Base for sessions logged today (used by the loggers' live preview).
@@ -154,20 +180,20 @@ export function lastCardioNote(activity: string, sessions: Session[]): { date: s
 }
 
 export interface Streak {
-  /** Planned workouts in a row with credit (full or partial). */
+  /** Planned days in a row on which every session got credit (full or partial). */
   count: number;
   /** Date of the first workout in the streak. */
   since: string;
 }
 
 /**
- * Consecutive planned workout days with credit, counting back from today. Rest days and days
- * outside any plan don't break it; neither does today while its window is still open.
+ * Consecutive planned days on which every session got credit, counting back from today. Rest
+ * days and days outside any plan don't break it; neither does today while its window is still open.
  * Pass the days of every plan (later plans win a shared date).
  */
 export function currentStreak(days: DayResult[], today: string): Streak | undefined {
   const sorted = days
-    .filter((d) => d.day.kind !== 'rest' && d.day.date <= today)
+    .filter((d) => d.status !== 'rest' && d.day.date <= today)
     .sort((a, b) => b.day.date.localeCompare(a.day.date));
   let count = 0;
   let since = '';

@@ -53,7 +53,7 @@ export function scoreSession(
   exercises: Record<string, Exercise>,
   prior: Session[],
 ): SessionResult {
-  if (session.outsideWindow || day.kind !== session.stat) {
+  if (session.outsideWindow || !day.stats.includes(session.stat)) {
     return { score: 0, bonus: 0, tier: 'none', xp: 0 };
   }
 

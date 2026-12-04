@@ -14,7 +14,7 @@ import { addDays, weekdayOf } from './dates';
 import { baseXp, blockDays, withScheduleChange } from './schedule';
 import { tierOf, xpFor } from './session';
 import { prescribe, scoreEntry } from './strength';
-import type { Entry, Exercise, PlannedExercise, Session } from './types';
+import type { Entry, Exercise, PlannedExercise, Session, Stat } from './types';
 
 const ex = Object.fromEntries(EXERCISES.map((e) => [e.id, e])) as Record<string, Exercise>;
 const START = '2026-12-07'; // a Monday
@@ -464,6 +464,84 @@ describe('multiple blocks', () => {
     expect(lastCardioNote('Walk', sessions)).toEqual({ date: addDays(START, 10), note: 'hilly route' });
     expect(lastCardioNote('Rower', sessions)).toBeUndefined();
     expect(lastCardioNote('Bike', [])).toBeUndefined();
+  });
+});
+
+describe('days with several sessions', () => {
+  // Tuesday of week 1 gets Day A on top of its cardio.
+  const mixedDays = () =>
+    blockDays(block).map((d) =>
+      d.index === 1 ? { ...d, stats: ['strength', 'stamina'] as Stat[], template: block.templates.A } : d,
+    );
+  const tue = addDays(START, 1);
+  const lift = (date: string): Session => ({
+    id: `lift-${date}`,
+    blockId: block.id,
+    windowDate: date,
+    loggedAt: `${date}T07:00:00`,
+    stat: 'strength',
+    templateId: 'A',
+    entries: block.templates.A!.exercises.map((p) => ({
+      plannedExerciseId: p.id,
+      exerciseId: p.exerciseId,
+      swap: 'none',
+      sets: Array.from({ length: p.sets }, () =>
+        ex[p.exerciseId]!.type === 'timed_hold' ? { seconds: p.min } : { load: 50, reps: p.min },
+      ),
+    })),
+  });
+  const cardio = (date: string): Session => ({
+    id: `cardio-${date}`,
+    blockId: block.id,
+    windowDate: date,
+    loggedAt: `${date}T18:00:00`,
+    stat: 'stamina',
+    entries: [],
+    cardio: { minutes: 30, activity: 'Bike' },
+    checklist: { '10 min mobility': true },
+  });
+
+  it('counts sessions, not days, toward the weekly base', () => {
+    expect(baseXp(block, 'strength', 0, mixedDays())).toBeCloseTo(1000 / 6 / 4);
+    expect(baseXp(block, 'stamina', 0, mixedDays())).toBeCloseTo(1000 / 6 / 3);
+  });
+
+  it('scores each session on its own', () => {
+    const days = mixedDays();
+    const state = computeBlockState(block, [lift(tue), cardio(tue)], ex, { today: tue, minutes: 1200 }, '23:59', days);
+    const d = state.days[1]!;
+    expect(d.stats.strength).toMatchObject({ status: 'full', base: 1000 / 6 / 4 });
+    expect(d.stats.stamina).toMatchObject({ status: 'full', base: 1000 / 6 / 3 });
+    expect(d.status).toBe('full');
+    expect(d.xp).toBeCloseTo(d.stats.strength!.xp + d.stats.stamina!.xp);
+  });
+
+  it('marks the day missed when any session is missed', () => {
+    const state = computeBlockState(
+      block,
+      [lift(tue)],
+      ex,
+      { today: addDays(START, 2), minutes: 600 },
+      '23:59',
+      mixedDays(),
+    );
+    const d = state.days[1]!;
+    expect(d.stats.strength!.status).toBe('full');
+    expect(d.stats.stamina!.status).toBe('missed');
+    expect(d.status).toBe('missed');
+  });
+
+  it('keeps today open while one session is still to do', () => {
+    const state = computeBlockState(block, [lift(tue)], ex, { today: tue, minutes: 600 }, '23:59', mixedDays());
+    expect(state.days[1]!.status).toBe('open');
+  });
+
+  it('counts a day toward the streak only when every session got credit', () => {
+    const wed = { today: addDays(START, 2), minutes: 600 };
+    const both = computeBlockState(block, [lift(START), lift(tue), cardio(tue)], ex, wed, '23:59', mixedDays());
+    expect(currentStreak(both.days, wed.today)).toEqual({ count: 2, since: START });
+    const cardioOnly = computeBlockState(block, [lift(START), cardio(tue)], ex, wed, '23:59', mixedDays());
+    expect(currentStreak(cardioOnly.days, wed.today)).toBeUndefined();
   });
 });
 

@@ -65,7 +65,7 @@ or depends on the one before it.
 Full tasks with acceptance criteria are in [todo.md](todo.md).
 
 ### Commit 1: Engine handles days with several sessions
-- [ ] Task 1: Per-stat day results in the engine
+- [x] Task 1: Per-stat day results in the engine
 - [ ] Task 2: Screens read per-stat results; remove `kind`; streak copy; SPEC §5
 
 ### Checkpoint 1

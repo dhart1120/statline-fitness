@@ -9,8 +9,13 @@ export interface BlockDay {
   /** 0-based week within the block. */
   week: number;
   weekday: Weekday;
+  /** Legacy single kind; being replaced by `stats`. */
   kind: SlotKind;
+  /** Stats with a session scheduled this day, in display order (empty on a rest day). */
+  stats: Stat[];
+  /** The strength workout, when strength is scheduled. */
   template?: Template;
+  /** The cardio targets, when stamina is scheduled. */
   stamina?: StaminaDay;
 }
 
@@ -23,7 +28,14 @@ export function blockDays(block: Block): BlockDay[] {
     const weekday = weekdayOf(date);
     const { slots, rotation } = scheduleOn(block, date);
     const kind = slots[weekday];
-    const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday, kind };
+    const day: BlockDay = {
+      date,
+      index: i,
+      week: Math.floor(i / 7),
+      weekday,
+      kind,
+      stats: kind === 'rest' ? [] : [kind],
+    };
     if (kind === 'strength' && rotation.length > 0) {
       const templateId = rotation[strengthCount % rotation.length]!;
       day.template = block.templates[templateId];
@@ -75,11 +87,11 @@ export function endDate(block: Block): string {
 
 /**
  * Base XP for one full-credit session of a stat in a given week. Each week gets an equal share
- * of the block's expected XP, split across that week's sessions — so schedule edits from next
- * week on never change what past sessions were worth.
+ * of the block's expected XP, split across that week's sessions of the stat — so schedule edits
+ * from next week on never change what past sessions were worth.
  */
 export function baseXp(block: Block, stat: Stat, week = 0, days: BlockDay[] = blockDays(block)): number {
-  const count = days.filter((d) => d.week === week && d.kind === stat).length;
+  const count = days.filter((d) => d.week === week && d.stats.includes(stat)).length;
   return count === 0 ? 0 : EXPECTED_XP / block.weeks / count;
 }
 
