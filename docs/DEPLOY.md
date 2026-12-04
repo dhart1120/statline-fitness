@@ -37,7 +37,9 @@ npm run deploy
 GitHub signs in to Google Cloud as a service account whose JSON key is stored as a secret.
 
 1. **Create the service account.** Google Cloud console → project `statline-fitness` →
-   **IAM & Admin → Service Accounts** → **Create service account**. Name it `github-deploy`.
+   **IAM & Admin → Service Accounts** → **Create service account**. Name it
+   `github-deploy-service-account` (the one in use today:
+   `github-deploy-service-account@statline-fitness.iam.gserviceaccount.com`).
    Grant these roles:
    - Firebase Hosting Admin
    - Firebase Rules Admin
@@ -57,8 +59,17 @@ GitHub signs in to Google Cloud as a service account whose JSON key is stored as
 5. **Delete the downloaded JSON file** from your machine. Don't commit it.
 6. Push to `main` (or use **Run workflow**) and watch the **Actions** tab.
 
-**If the key leaks**, delete it on the service account's **Keys** tab (deploys stop at once),
-then create a new one and replace the secret.
+**If the key leaks**, delete it on the **Keys** tab of `github-deploy-service-account`
+(deploys stop at once), then create a new one and replace the secret.
+
+**Checking a deploy.** Firebase console → **Hosting → Release history** and **Firestore →
+Rules** show each release with its time and who made it. In the Google Cloud console,
+**Logging → Logs Explorer** with this query shows the rules releases (and anything else the key
+writes):
+
+```
+protoPayload.authenticationInfo.principalEmail="github-deploy-service-account@statline-fitness.iam.gserviceaccount.com"
+```
 
 ## Custom domain: fitness.thehartcloud.com
 
