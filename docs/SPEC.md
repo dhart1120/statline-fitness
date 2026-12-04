@@ -349,7 +349,9 @@ that same plan week, and changing plan length rescales every week's budget.
 
 - **React + TypeScript + Vite**
 - **vite-plugin-pwa** — installable, offline app shell
-- **Firebase**: Hosting, Auth (Google sign-in), Firestore (offline persistence)
+- **Firebase**: Hosting, Auth (Google sign-in), Firestore (offline persistence). The dev
+  server runs in local mode (localStorage, no sign-in) unless `VITE_USE_CLOUD=true`, so
+  development never touches real account data
 - **Scoring engine**: framework-free TS module (`src/engine/`), unit tested with Vitest
 - **Later**: Cloud Functions + Firebase Cloud Messaging for window reminders
   (requires the Blaze plan; iOS web push requires the app installed to Home Screen,

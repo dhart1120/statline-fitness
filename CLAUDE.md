@@ -65,9 +65,12 @@ user-facing text.
 
 ## Gotchas
 
-- **The dev server talks to the production Firebase project.** `src/firebaseConfig.ts` has a
-  real `apiKey`, so signing in on localhost reads and writes real user data. Blank `apiKey`
-  gives local-only mode (localStorage, no sign-in).
+- **The dev server runs in local mode** (localStorage, no sign-in) even though
+  `src/firebaseConfig.ts` has a real `apiKey`; `isCloudEnabled` in `flags.ts` decides. Production
+  builds — including `npm run preview` — use the production Firebase project.
+  `VITE_USE_CLOUD=true` in `.env.development.local` makes the dev server sign in to production
+  too, reading and writing real user data: don't set it unless the work is sign-in or sync, and
+  never sign in to production while verifying other changes.
 - **Stored data has no schema migration beyond `migrate()` in store.ts.** Any change to
   `AppData`, `Block`, `Session` or their nested types must stay readable from existing
   documents (add optional fields; don't rename or remove). Run it past the user first.
@@ -79,6 +82,8 @@ user-facing text.
 - Firestore is initialized with `ignoreUndefinedProperties`, so `undefined` fields are dropped.
 - Testing tools (Settings → Testing, pretend date/time) appear only with
   `VITE_TESTING_TOOLS=true` (see `.env.example`).
+- `store.ts` loads localStorage at import time; under Vitest (Node, no localStorage) it falls back
+  to seed data, and tests install their own backend with `setData`.
 - iOS Home Screen mode uses redirect sign-in, not popups; the service worker must not handle
   `/__/` paths (vite.config.ts).
 

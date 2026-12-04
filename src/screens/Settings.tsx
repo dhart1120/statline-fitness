@@ -125,7 +125,9 @@ export function SettingsScreen({ data, block }: AppCtx) {
         <p className="note" style={{ marginTop: 0 }}>
           {cloudEnabled
             ? 'Saved to your account and synced across your devices. Works offline and catches up when you’re back online.'
-            : 'Stored in this browser only (local mode).'}
+            : import.meta.env.DEV
+              ? 'Local dev data — stored in this browser only. Your account isn’t touched.'
+              : 'Stored in this browser only (local mode).'}
         </p>
         <div className="ex-tools">
           <button className="btn ghost small" onClick={download}>

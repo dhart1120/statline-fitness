@@ -4,6 +4,19 @@ Statline runs on Firebase's free Spark plan: Hosting, Authentication (Google) an
 Until `src/firebaseConfig.ts` has an `apiKey`, the app runs in **local mode**: no sign-in, data
 stays in the browser.
 
+## Local development
+
+`npm run dev` always runs in local mode, even with an `apiKey`: no sign-in, no Firestore, data in
+the browser's localStorage for `localhost:5173`. Real account data is never read or written.
+
+- **Realistic data:** in the live app, Settings → Data → Export JSON; on the dev server, Settings →
+  Data → Import that file.
+- **Working on sign-in or sync:** add `VITE_USE_CLOUD=true` to `.env.development.local` and
+  restart the dev server. This signs in to the **production** project, so anything you do there
+  changes real data.
+- Production builds (`npm run build`, deploys, `npm run preview`) always use the cloud when an
+  `apiKey` is set; `VITE_USE_CLOUD` has no effect on them.
+
 ## One-time setup (Firebase console)
 
 1. **Create a project** at https://console.firebase.google.com. Analytics is optional.

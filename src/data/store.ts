@@ -42,6 +42,8 @@ export function seed(name = 'Athlete'): AppData {
 }
 
 function load(): AppData {
+  // Tests run in Node, which has no localStorage; they install their own backend via setData.
+  if (typeof localStorage === 'undefined') return seed();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {

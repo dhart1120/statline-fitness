@@ -11,8 +11,13 @@ import {
 } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore } from 'firebase/firestore';
 import { firebaseConfig } from '../firebaseConfig';
+import { isCloudEnabled, useCloudFlag } from '../flags';
 
-export const cloudEnabled = firebaseConfig.apiKey !== '';
+export const cloudEnabled = isCloudEnabled({
+  apiKey: firebaseConfig.apiKey,
+  prod: import.meta.env.PROD,
+  useCloudFlag,
+});
 
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
