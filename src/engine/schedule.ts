@@ -23,27 +23,14 @@ export const STATS: Stat[] = ['strength', 'stamina'];
 /** Every calendar day of the block, with the stats scheduled on it and their workouts. */
 export function blockDays(block: Block): BlockDay[] {
   const days: BlockDay[] = [];
-  let strengthCount = 0; // legacy rotation counter; runs across schedule changes
   for (let i = 0; i < totalDays(block); i++) {
     const date = addDays(block.startDate, i);
-    const weekday = weekdayOf(date);
-    const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday, stats: [] };
-    const { slots, rotation, cycle } = scheduleOn(block, date);
-    if (cycle && cycle.length > 0) {
-      const entry = cycle[cycleIndex(block, cycle.length, date)] ?? {};
-      day.stats = STATS.filter((s) => entry[s] !== undefined);
-      if (entry.strength !== undefined) day.template = block.templates[entry.strength];
-      if (entry.stamina !== undefined) day.stamina = block.cardioWorkouts?.[entry.stamina];
-    } else {
-      const kind = slots[weekday];
-      if (kind !== 'rest') day.stats = [kind];
-      if (kind === 'strength' && rotation.length > 0) {
-        day.template = block.templates[rotation[strengthCount % rotation.length]!];
-        strengthCount++;
-      } else if (kind === 'stamina') {
-        day.stamina = block.staminaDays[weekday];
-      }
-    }
+    const day: BlockDay = { date, index: i, week: Math.floor(i / 7), weekday: weekdayOf(date), stats: [] };
+    const cycle = scheduleOn(block, date).cycle;
+    const entry = cycle?.[cycleIndex(block, cycle.length, date)] ?? {};
+    day.stats = STATS.filter((s) => entry[s] !== undefined);
+    if (entry.strength !== undefined) day.template = block.templates[entry.strength];
+    if (entry.stamina !== undefined) day.stamina = block.cardioWorkouts?.[entry.stamina];
     days.push(day);
   }
   return days;
@@ -65,37 +52,17 @@ function mondayOnOrBefore(date: string): string {
 }
 const MON_FIRST: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-/**
- * The schedule in effect on a date (latest schedule change on or before it): a `cycle`, or the
- * legacy weekday `slots` and `rotation`.
- */
-export function scheduleOn(
-  block: Block,
-  date: string,
-): { slots: Block['slots']; rotation: string[]; cycle?: CycleDay[] } {
-  let current: ReturnType<typeof scheduleOn> = { slots: block.slots, rotation: block.rotation, cycle: block.cycle };
-  for (const change of block.scheduleChanges ?? []) {
-    if (change.from <= date)
-      current = {
-        slots: change.slots ?? current.slots,
-        rotation: change.rotation ?? current.rotation,
-        cycle: change.cycle,
-      };
-  }
-  return current;
+/** The cycle in effect on a date: the latest schedule change on or before it, else the base cycle. */
+export function scheduleOn(block: Block, date: string): { cycle?: CycleDay[] } {
+  let cycle = block.cycle;
+  for (const change of block.scheduleChanges ?? []) if (change.from <= date && change.cycle) cycle = change.cycle;
+  return { cycle };
 }
 
 /**
- * Record a schedule edit. Before the block starts it replaces the base schedule; once running it
- * takes effect from `from` (normally tomorrow) so past days keep their original meaning.
+ * Record a schedule edit. Before the block starts it replaces the base cycle; once running it takes
+ * effect from `from` (normally tomorrow) so past days keep their original meaning.
  */
-export function withScheduleChange(block: Block, slots: Block['slots'], rotation: string[], from: string): Block {
-  if (from <= block.startDate) return { ...block, slots, rotation, scheduleChanges: [] };
-  const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);
-  return { ...block, scheduleChanges: [...kept, { from, slots, rotation }] };
-}
-
-/** `withScheduleChange` for a cycle schedule. */
 export function withCycleChange(block: Block, cycle: CycleDay[], from: string): Block {
   if (from <= block.startDate) return { ...block, cycle, scheduleChanges: [] };
   const kept = (block.scheduleChanges ?? []).filter((c) => c.from < from);

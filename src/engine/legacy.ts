@@ -26,15 +26,16 @@ interface Segment {
 }
 
 function segments(block: Block): Segment[] {
-  const segs: Segment[] = [{ from: block.startDate, slots: block.slots, rotation: block.rotation }];
+  if (!block.slots) return [];
+  const segs: Segment[] = [{ from: block.startDate, slots: block.slots, rotation: block.rotation ?? [] }];
   for (const c of block.scheduleChanges ?? []) {
     if (c.slots && c.rotation) segs.push({ from: c.from, slots: c.slots, rotation: c.rotation });
   }
   return segs;
 }
 
-function segmentOn(segs: Segment[], date: string): Segment {
-  let current = segs[0]!;
+function segmentOn(segs: Segment[], date: string): Segment | undefined {
+  let current = segs[0];
   for (const s of segs.slice(1)) if (s.from <= date) current = s;
   return current;
 }
@@ -50,14 +51,14 @@ export function legacyDays(block: Block): LegacyDay[] {
   for (let i = 0; i < block.weeks * 7; i++) {
     const date = addDays(block.startDate, i);
     const weekday = weekdayOf(date);
-    const { slots, rotation } = segmentOn(segs, date);
-    const kind = slots[weekday];
+    const seg = segmentOn(segs, date);
+    const kind = seg?.slots[weekday] ?? 'rest';
     const day: LegacyDay = { date, stats: kind === 'rest' ? [] : [kind] };
-    if (kind === 'strength' && rotation.length > 0) {
-      day.templateId = rotation[lifts % rotation.length];
+    if (kind === 'strength' && seg && seg.rotation.length > 0) {
+      day.templateId = seg.rotation[lifts % seg.rotation.length];
       lifts++;
     } else if (kind === 'stamina') {
-      day.stamina = block.staminaDays[weekday];
+      day.stamina = block.staminaDays?.[weekday];
     }
     days.push(day);
   }
@@ -76,6 +77,7 @@ const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 export function legacyToCycle(block: Block): Block {
   if (block.cycle) return block;
   const segs = segments(block);
+  if (segs.length === 0) return { ...block, cycle: Array.from({ length: 7 }, () => ({})), cardioWorkouts: {} };
   const { workouts, byWeekday } = cardioWorkouts(block, segs);
   const liftDays = legacyDays(block).filter((d) => d.templateId !== undefined);
 
@@ -120,7 +122,7 @@ function cardioWorkouts(
   const byKey = new Map<string, string>();
   const names = new Set<string>();
   for (const wd of WEEK) {
-    const day = block.staminaDays[wd];
+    const day = block.staminaDays?.[wd];
     if (!day || !segs.some((s) => s.slots[wd] === 'stamina')) continue;
     const key = JSON.stringify([day.targetMin, day.maxMin, day.activities, day.note, day.checklist]);
     const known = byKey.get(key);

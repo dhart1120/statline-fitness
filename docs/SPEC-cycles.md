@@ -1,6 +1,6 @@
 # Spec Delta: Cycle-based plan schedules
 
-Status: proposed
+Status: implemented
 
 ## Objective
 
@@ -204,6 +204,24 @@ sessions map to days.
 
 ## Delivery
 
+As shipped (branch `plan-cycles`), one commit per step:
+
+1. Score each stat separately on a plan day (engine).
+2. Show each scheduled session of a day on Today and History; SPEC §5.9.
+3. Let a plan schedule a repeating cycle of days.
+4. Convert weekday plans to cycles without changing any day (`engine/legacy.ts`); SPEC §2, §3, §10.
+5. Edit a plan's schedule as a cycle with named cardio workouts (store methods, Schedule and Cardio
+   workouts sections, delete guards, `duplicateBlock`).
+6. Convert stored plans on load and write presets as cycles; drop the weekday fallback; SPEC
+   §10a, §10b.
+
+**Differences from this spec:** the XP-parity check compares a converted stored Phase 1 with the
+cycle-form Phase 1 (day-by-day parity covers the rest), and presets started on a weekday other than
+Monday begin at that weekday's workout rather than the first in the old rotation (whole-week cycles
+anchor to Monday, per Open Question 1).
+
+The original plan:
+
 One branch, three commits, each green on its own:
 
 1. **Engine: days with several sessions.**
@@ -265,4 +283,4 @@ One branch, three commits, each green on its own:
    can be **done and logged in any order**: they share the day's window and are scored
    independently, so nothing enforces a sequence.
 
-Question 1 is planned with the proposed answer; see tasks/plan.md.
+Question 1 was implemented with the proposed answer.

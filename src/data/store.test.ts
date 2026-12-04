@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { legacyToCycle } from '../engine/legacy';
+import { PHASE1_SLOTS, weekdayPhase1 } from '../engine/legacyFixture';
 import type { Block, Exercise, Session } from '../engine/types';
 import { EXERCISES, phase1Block } from './phase1';
 import { type AppData, type Backend, blockPhase, isRunning, migrate, seed, setData, store } from './store';
@@ -71,7 +71,7 @@ describe('migrate', () => {
   it('freezes a stamina session without a snapshot against that day’s cardio targets', () => {
     const tue = '2026-12-08';
     const d = migrate(fixture({ sessions: [session('s1', tue, { stat: 'stamina' })] }));
-    expect(d.sessions[0]!.staminaPlan).toEqual(phase1Block(START).staminaDays.tue);
+    expect(d.sessions[0]!.staminaPlan).toEqual(phase1Block(START).cardioWorkouts!['cardio-tue']);
   });
 
   it('leaves sessions that already have a snapshot, or no matching plan day, as they are', () => {
@@ -90,8 +90,26 @@ describe('migrate', () => {
   });
 
   it('is idempotent', () => {
-    const once = migrate(fixture({ sessions: [session('s1', START)] }));
+    const once = migrate(fixture({ blocks: [weekdayPhase1(START)], sessions: [session('s1', START)] }));
     expect(migrate(once)).toEqual(once);
+    expect(migrate(once).blocks).toBe(once.blocks);
+  });
+
+  it('converts a weekday plan to the same cycle, keeping its legacy fields and sessions', () => {
+    const old = weekdayPhase1(START);
+    const logged = session('s1', START, { planned: [] });
+    const d = migrate(fixture({ blocks: [old], sessions: [logged] }));
+    const b = d.blocks[0]!;
+    expect(b.cycle).toEqual(phase1Block(START).cycle);
+    expect(b.cardioWorkouts).toEqual(phase1Block(START).cardioWorkouts);
+    expect(b.slots).toEqual(old.slots);
+    expect(b.staminaDays).toEqual(old.staminaDays);
+    expect(d.sessions[0]).toBe(logged);
+  });
+
+  it('returns plans already in cycle form as the same objects', () => {
+    const f = fixture();
+    expect(migrate(f).blocks).toBe(f.blocks);
   });
 });
 
@@ -194,12 +212,13 @@ describe('plans', () => {
     const cycle = [{ strength: 'A' }, {}, { strength: 'B', stamina: 'cardio-tue' }, {}];
 
     it('records an edit on a running plan from the given date, converting a weekday plan first', () => {
+      load(fixture({ blocks: [weekdayPhase1(START)] }));
       store.setSchedule('phase-1', cycle, MID);
       const b = block('phase-1');
       expect(b.scheduleChanges).toEqual([{ from: MID, cycle }]);
-      expect(b.cycle).toEqual(legacyToCycle(phase1Block(START)).cycle);
+      expect(b.cycle).toEqual(phase1Block(START).cycle);
       expect(b.cardioWorkouts?.['cardio-tue']?.targetMin).toBe(30);
-      expect(b.slots).toEqual(phase1Block(START).slots); // legacy fields stay
+      expect(b.slots).toEqual(PHASE1_SLOTS); // legacy fields stay
     });
 
     it('replaces the base schedule before the plan starts', () => {
@@ -214,6 +233,7 @@ describe('plans', () => {
     const easy = { id: 'easy', name: 'Easy 20', targetMin: 20, activities: ['Walk'], checklist: [] };
 
     it('adds and updates one, converting a weekday plan first', () => {
+      load(fixture({ blocks: [weekdayPhase1(START)] }));
       store.saveCardioWorkout('phase-1', easy);
       store.saveCardioWorkout('phase-1', { ...easy, targetMin: 25 });
       const b = block('phase-1');
@@ -234,7 +254,7 @@ describe('plans', () => {
 
     it('makes the plan active and clears leftover schedule edits and early end', () => {
       store.updateBlock('p2', {
-        scheduleChanges: [{ from: '2027-01-05', slots: phase1Block(START).slots, rotation: ['A'] }],
+        scheduleChanges: [{ from: '2027-01-05', cycle: [{ strength: 'A' }] }],
         endedOn: MID,
       });
       store.startBlock('p2', MID, MID);

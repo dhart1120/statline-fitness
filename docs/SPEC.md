@@ -316,14 +316,18 @@ forgotten one reflows everything after it.
 
 The **Plan** tab edits the active plan:
 
-- **Weekly schedule** — tap a weekday to cycle Lift → Cardio → Rest. Before the plan starts
-  this replaces the base schedule; once running it is stored as a `ScheduleChange` effective
+- **Schedule** — "Repeats every" 1 week, 2 weeks, or Custom (2–28 days), then one row per cycle day
+  with a Lift and a Cardio picker (both None = rest). Whole-week cycles label rows by weekday (and
+  week), others "Day n"; today's row is marked. Lengthening adds rest days; shortening asks first
+  when it drops days with workouts. 2-week cycles offer "Copy week 1 → week 2". Before the plan
+  starts an edit replaces the base cycle; once running it is stored as a `ScheduleChange` effective
   **tomorrow**, so today and past days keep their meaning.
-- **Lift rotation** — ordered list of workouts that strength days cycle through.
 - **Workouts (templates)** — rename; add, remove, reorder exercises; sets, rep/seconds range,
   ramp-up prompt, superset-with-next, and alternatives (same movement pattern).
-  Workouts in any rotation can't be deleted.
-- **Cardio days** — target minutes, optional bonus cap, note, activities, required checklist.
+- **Cardio workouts** — named; target minutes, optional bonus cap, note, activities, required
+  checklist.
+- Workouts and cardio workouts used anywhere in the schedule (including past schedule changes)
+  can't be deleted.
 - **Length & effort** — length in weeks and target reps in reserve per week.
 - **Exercise library** — add/edit exercises (logging type, equipment, movement pattern,
   per-hand, heaviest available, hold step). Exercises used in a workout or a logged session
@@ -341,7 +345,7 @@ that same plan week, and changing plan length rescales every week's budget.
 ## 10b. Plan management
 
 - **One active plan, plus a list.** The Plan tab shows the current plan and every other plan: plans not yet started first, then past plans, newest first.
-- **New plans** come from a preset (True Beginner, Starter Plan, Push/Pull/Legs, defined in `src/data/presets.ts`), a copy of the current plan, or a blank plan. A copy bakes in the schedule in effect at the original's end, so dated schedule changes don't carry across.
+- **New plans** come from a preset (True Beginner, Starter Plan, Push/Pull/Legs, defined in `src/data/presets.ts` as cycles), a copy of the current plan, or a blank plan. A copy bakes in the cycle in effect at the original's end, so dated schedule changes don't carry across. Presets are whole-week cycles anchored to Monday, so a plan started mid-week begins with that weekday's workout (e.g. Push/Pull/Legs started on a Wednesday opens with Legs).
 - **Lifecycle:** `planned` → (Start, user picks the first day, earliest today) → upcoming → running → completed. A plan never starts on its own. Starting a plan while another is running ends the running one early.
 - **End early** sets `endedOn` to today if there's a session today, otherwise yesterday. Days after `endedOn` drop out, but weekly XP budgets still come from the full planned schedule, so ending early never inflates past XP. Ranks earned so far are kept.
 - **Delete** is allowed only for plans that haven't started. A plan whose start date hasn't come yet and has no sessions can change its start date.

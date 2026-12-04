@@ -72,10 +72,13 @@ export interface Block {
   /** ISO date 'YYYY-MM-DD' — day 0 of the block. */
   startDate: string;
   weeks: number;
-  slots: Record<Weekday, SlotKind>;
-  rotation: string[];
+  /** Legacy weekday schedule, kept on old documents; `migrate()` converts it to `cycle`. */
+  slots?: Record<Weekday, SlotKind>;
+  /** Legacy lift rotation (see `slots`). */
+  rotation?: string[];
   templates: Record<string, Template>;
-  staminaDays: Partial<Record<Weekday, StaminaDay>>;
+  /** Legacy cardio targets per weekday (see `slots`). */
+  staminaDays?: Partial<Record<Weekday, StaminaDay>>;
   /** Target reps in reserve per week (index 0 = week 1). */
   weeklyEffort: number[];
   notes?: string[];

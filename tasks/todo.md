@@ -150,7 +150,7 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
   - Files: `src/data/store.ts`, `src/data/store.test.ts`, `src/screens/plan/StaminaEditor.tsx`,
     `src/screens/plan/PlanScreen.tsx`, `src/screens/plan/TemplateEditor.tsx`, `src/engine/schedule.ts`
 
-- [ ] Task 7: Wire `migrate()`, convert presets, remove the legacy path
+- [x] Task 7: Wire `migrate()`, convert presets, remove the legacy path
   - Acceptance:
     - `migrate()` applies `legacyToCycle` to blocks without `cycle`. It is idempotent and
       returns blocks already in cycle form as the same object.

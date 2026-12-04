@@ -13,10 +13,11 @@ import {
 } from './block';
 import { addDays, weekdayOf } from './dates';
 import { legacyDays, legacyToCycle } from './legacy';
-import { baseXp, blockDays, withCycleChange, withScheduleChange, workoutInUse } from './schedule';
+import { asWeekdayPlan, PHASE1_SLOTS, weekdayPhase1 } from './legacyFixture';
+import { baseXp, blockDays, withCycleChange, workoutInUse } from './schedule';
 import { tierOf, xpFor } from './session';
 import { prescribe, scoreEntry } from './strength';
-import type { Block, CardioWorkout, Entry, Exercise, PlannedExercise, Session } from './types';
+import type { Block, CardioWorkout, CycleDay, Entry, Exercise, PlannedExercise, Session } from './types';
 
 const ex = Object.fromEntries(EXERCISES.map((e) => [e.id, e])) as Record<string, Exercise>;
 const START = '2026-12-07'; // a Monday
@@ -264,23 +265,27 @@ describe('plan edits do not rewrite history', () => {
   const tue = addDays(START, 1);
   const mobility = { '10 min mobility': true };
 
+  // Phase 1's cycle with each day changed (index i is weekday i of the week, Monday first).
+  const mapCycle = (f: (d: CycleDay, i: number) => CycleDay) => block.cycle!.map(f);
+
   it('applies a schedule change only from its date onward', () => {
-    const slots = { ...block.slots, tue: 'rest' as const };
-    const edited = withScheduleChange(block, slots, block.rotation, addDays(START, 7));
+    const noTue = mapCycle((d, i) => (i % 7 === 1 ? {} : d));
+    const edited = withCycleChange(block, noTue, addDays(START, 7));
     const days = blockDays(edited);
     expect(days[1]!.stats).toEqual(['stamina']); // week 1 Tuesday unchanged
     expect(days[8]!.stats).toEqual([]); // week 2 Tuesday changed
   });
 
   it('replaces the base schedule when the change starts on or before day 0', () => {
-    const slots = { ...block.slots, tue: 'rest' as const };
-    const edited = withScheduleChange(block, slots, ['B', 'A'], START);
+    const swapped = mapCycle((d) => (d.strength ? { strength: d.strength === 'A' ? 'B' : 'A' } : d));
+    const edited = withCycleChange(block, swapped, START);
     expect(edited.scheduleChanges).toEqual([]);
     expect(blockDays(edited)[0]!.template?.id).toBe('B');
   });
 
-  it('keeps rotating templates across a rotation change', () => {
-    const edited = withScheduleChange(block, block.slots, ['B'], addDays(START, 7));
+  it('switches workouts only from the change onward', () => {
+    const allB = mapCycle((d) => (d.strength ? { strength: 'B' } : d));
+    const edited = withCycleChange(block, allB, addDays(START, 7));
     const lifts = blockDays(edited)
       .filter((d) => d.stats.includes('strength'))
       .slice(0, 6);
@@ -297,11 +302,12 @@ describe('plan edits do not rewrite history', () => {
       entries: [],
       cardio: { minutes: 30, activity: 'Bike' },
       checklist: mobility,
-      staminaPlan: block.staminaDays.tue,
+      staminaPlan: block.cardioWorkouts!['cardio-tue'],
     };
+    const tueCardio = block.cardioWorkouts!['cardio-tue']!;
     const harder = {
       ...block,
-      staminaDays: { ...block.staminaDays, tue: { ...block.staminaDays.tue!, targetMin: 60 } },
+      cardioWorkouts: { ...block.cardioWorkouts, 'cardio-tue': { ...tueCardio, targetMin: 60 } },
     };
     const state = computeBlockState(harder, [session], ex, { today: tue, minutes: 600 });
     expect(state.days[1]!.status).toBe('full');
@@ -338,14 +344,21 @@ describe('plan edits do not rewrite history', () => {
 });
 
 describe('weekly XP budgets', () => {
+  const sundayLifts = () =>
+    withCycleChange(
+      block,
+      block.cycle!.map((d, i) => (i % 7 === 6 ? { strength: 'A' } : d)),
+      addDays(START, 7),
+    );
+
   it('does not change past session values when later weeks gain sessions', () => {
-    const edited = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 7));
+    const edited = sundayLifts();
     expect(baseXp(edited, 'strength', 0)).toBeCloseTo(1000 / 18);
     expect(baseXp(edited, 'strength', 1)).toBeCloseTo(1000 / 6 / 4);
   });
 
   it('still totals 1000 XP for perfect attendance after a schedule change', () => {
-    const edited = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 7));
+    const edited = sundayLifts();
     const days = blockDays(edited);
     const total = days
       .filter((d) => d.stats.includes('strength'))
@@ -552,48 +565,80 @@ describe('legacy conversion', () => {
     return converted;
   };
   const wed = addDays(START, 2);
+  const legacy = weekdayPhase1(START);
   // Phase 1 with two mid-plan edits: Sunday lifts from week 2's Wednesday, then an A/B/A rotation
   // with Tuesday lifts from week 3's Thursday (mid-rotation both times).
-  const edited = () => {
-    const once = withScheduleChange(block, { ...block.slots, sun: 'strength' }, block.rotation, addDays(START, 9));
-    return withScheduleChange(
-      once,
-      { ...once.slots, tue: 'strength', sun: 'strength' },
-      ['A', 'B', 'A'],
-      addDays(START, 17),
-    );
+  const edited = (b: Block = legacy): Block => ({
+    ...b,
+    scheduleChanges: [
+      { from: addDays(START, 9), slots: { ...PHASE1_SLOTS, sun: 'strength' }, rotation: ['A', 'B'] },
+      {
+        from: addDays(START, 17),
+        slots: { ...PHASE1_SLOTS, tue: 'strength', sun: 'strength' },
+        rotation: ['A', 'B', 'A'],
+      },
+    ],
+  });
+  // How each preset was scheduled before cycles.
+  const PRESET_WEEKDAYS: Record<string, { slots: Block['slots'] & object; rotation: string[] }> = {
+    'true-beginner': { slots: PHASE1_SLOTS, rotation: ['A'] },
+    starter: { slots: PHASE1_SLOTS, rotation: ['A', 'B'] },
+    ppl: {
+      slots: {
+        mon: 'strength',
+        tue: 'strength',
+        wed: 'strength',
+        thu: 'stamina',
+        fri: 'strength',
+        sat: 'strength',
+        sun: 'stamina',
+      },
+      rotation: ['P', 'L', 'G'],
+    },
   };
 
   it('keeps every day of Phase 1 (Mon/Wed/Fri A/B becomes a 14-day cycle)', () => {
-    expect(expectSameDays(block).cycle).toHaveLength(14);
+    expect(expectSameDays(legacy).cycle).toHaveLength(14);
   });
 
-  it('keeps every day of each preset, whatever weekday it starts on', () => {
+  it('keeps every day of each preset as it was scheduled before, whatever weekday it starts on', () => {
     for (const preset of PRESETS) {
-      expectSameDays(preset.build('p', START));
-      expectSameDays(preset.build('p', wed));
+      const was = PRESET_WEEKDAYS[preset.id]!;
+      expectSameDays(asWeekdayPlan(preset.build('p', START), was.slots, was.rotation));
+      expectSameDays(asWeekdayPlan(preset.build('p', wed), was.slots, was.rotation));
     }
-    expect(legacyToCycle(PRESETS.find((p) => p.id === 'ppl')!.build('p', START)).cycle).toHaveLength(21);
+  });
+
+  it('writes each preset as the cycle its weekday schedule converts to (from a Monday start)', () => {
+    for (const preset of PRESETS) {
+      const was = PRESET_WEEKDAYS[preset.id]!;
+      const now = preset.build('p', START);
+      const days = blockDays(now);
+      const want = legacyDays(asWeekdayPlan(now, was.slots, was.rotation));
+      expect(days.map((d) => [d.stats, d.template?.id, d.stamina?.targetMin])).toEqual(
+        want.map((w) => [w.stats, w.templateId, w.stamina?.targetMin]),
+      );
+    }
+    expect(PRESETS.find((p) => p.id === 'ppl')!.build('p', START).cycle).toHaveLength(21);
   });
 
   it('keeps every day of a running plan with schedule changes mid-rotation', () => {
     const converted = expectSameDays(edited());
     expect(converted.scheduleChanges!.map((c) => c.cycle?.length)).toEqual([7, 21]);
-    expectSameDays({ ...edited(), startDate: addDays(START, 3) });
+    expectSameDays(edited({ ...legacy, startDate: addDays(START, 3) }));
   });
 
-  it('keeps every XP figure', () => {
-    const legacy = edited();
+  it('scores a converted stored plan exactly like the cycle-form Phase 1', () => {
     const converted = legacyToCycle(legacy);
     // Log every other scheduled session for three weeks, so there are credits and misses.
-    const sessions: Session[] = blockDays(legacy)
+    const sessions: Session[] = blockDays(block)
       .slice(0, 21)
       .filter((d, i) => d.stats.length > 0 && i % 2 === 0)
       .map((d) =>
         d.stats[0] === 'strength'
           ? {
               id: `s-${d.date}`,
-              blockId: legacy.id,
+              blockId: block.id,
               windowDate: d.date,
               loggedAt: `${d.date}T07:00:00`,
               stat: 'strength',
@@ -609,7 +654,7 @@ describe('legacy conversion', () => {
             }
           : {
               id: `s-${d.date}`,
-              blockId: legacy.id,
+              blockId: block.id,
               windowDate: d.date,
               loggedAt: `${d.date}T18:00:00`,
               stat: 'stamina',
@@ -619,7 +664,7 @@ describe('legacy conversion', () => {
             },
       );
     const clock = { today: addDays(START, 21), minutes: 600 };
-    const before = computeBlockState(legacy, sessions, ex, clock);
+    const before = computeBlockState(block, sessions, ex, clock);
     const after = computeBlockState(converted, sessions, ex, clock);
     expect(after.days.map((d) => d.xp)).toEqual(before.days.map((d) => d.xp));
     expect(after.strength).toEqual(before.strength);
@@ -630,9 +675,9 @@ describe('legacy conversion', () => {
 
   it('merges identical cardio days and names cardio workouts by their target', () => {
     const tue = { targetMin: 20, activities: ['Bike'], checklist: [] };
-    const legacy: Block = {
-      ...block,
-      slots: { ...block.slots, sun: 'stamina' },
+    const cardioDays: Block = {
+      ...legacy,
+      slots: { ...PHASE1_SLOTS, sun: 'stamina' },
       staminaDays: {
         tue,
         thu: { ...tue },
@@ -641,7 +686,7 @@ describe('legacy conversion', () => {
         mon: { targetMin: 99, activities: [], checklist: [] }, // not a cardio day: dropped
       },
     };
-    const converted = expectSameDays(legacy);
+    const converted = expectSameDays(cardioDays);
     expect(Object.values(converted.cardioWorkouts!).map((c) => c.name)).toEqual([
       'Cardio 20 min',
       'Cardio 20–30 min',
@@ -650,19 +695,18 @@ describe('legacy conversion', () => {
   });
 
   it('uses a 7-day cycle when there is nothing to rotate', () => {
-    const noLifts: Block = { ...block, slots: { ...block.slots, mon: 'rest', wed: 'rest', fri: 'rest' } };
+    const noLifts: Block = { ...legacy, slots: { ...PHASE1_SLOTS, mon: 'rest', wed: 'rest', fri: 'rest' } };
     expect(expectSameDays(noLifts).cycle).toHaveLength(7);
-    expectSameDays({ ...block, rotation: [] });
+    expectSameDays({ ...legacy, rotation: [] });
   });
 
   it('leaves a plan already in cycle form untouched', () => {
-    const converted = legacyToCycle(block);
-    expect(legacyToCycle(converted)).toBe(converted);
+    expect(legacyToCycle(block)).toBe(block);
   });
 });
 
 describe('workoutInUse', () => {
-  const b: Block = { ...block, cycle: [{ strength: 'A', stamina: 'c1' }], scheduleChanges: [] };
+  const b: Block = { ...block, rotation: ['A', 'B'], cycle: [{ strength: 'A', stamina: 'c1' }], scheduleChanges: [] };
 
   it('finds a workout in the base cycle, a schedule change, or a weekday rotation', () => {
     expect(workoutInUse(b, 'strength', 'A')).toBe(true);
@@ -679,7 +723,7 @@ describe('days with several sessions', () => {
   // Phase 1's week as a cycle, with Day A added on Tuesday on top of its cardio.
   const mixed: Block = {
     ...block,
-    cardioWorkouts: { c: { id: 'c', name: 'Cardio', ...block.staminaDays.tue! } },
+    cardioWorkouts: { c: { ...block.cardioWorkouts!['cardio-tue']!, id: 'c', name: 'Cardio' } },
     cycle: [
       { strength: 'A' },
       { strength: 'A', stamina: 'c' },
