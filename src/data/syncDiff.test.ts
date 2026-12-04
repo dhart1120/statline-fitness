@@ -58,6 +58,15 @@ describe('syncDiff', () => {
     expect(last().deletes).toEqual(['c']);
   });
 
+  it('writes only the user document for a schedule or cardio edit', () => {
+    store.setSchedule('phase-1', [{ strength: 'A' }], '2026-12-16');
+    expect(last().meta?.blocks[0]?.scheduleChanges).toEqual([{ from: '2026-12-16', cycle: [{ strength: 'A' }] }]);
+    expect(last().upserts).toEqual([]);
+    store.saveCardioWorkout('phase-1', { id: 'c', name: 'C', targetMin: 20, activities: [], checklist: [] });
+    expect(last().meta?.blocks[0]?.cardioWorkouts?.c).toBeDefined();
+    expect(last().upserts).toEqual([]);
+  });
+
   it('writes nothing for a no-op', () => {
     const d = store.get();
     expect(syncDiff(d, d)).toEqual({ meta: undefined, upserts: [], deletes: [] });

@@ -102,6 +102,17 @@ export function withCycleChange(block: Block, cycle: CycleDay[], from: string): 
   return { ...block, scheduleChanges: [...kept, { from, cycle }] };
 }
 
+/**
+ * Is a workout scheduled anywhere in the plan — base cycle, any schedule change, or (for a weekday
+ * plan) a lift rotation? Such workouts can't be deleted.
+ */
+export function workoutInUse(block: Block, stat: Stat, id: string): boolean {
+  const cycles = [block.cycle, ...(block.scheduleChanges ?? []).map((c) => c.cycle)];
+  if (cycles.some((c) => c?.some((d) => d[stat] === id))) return true;
+  if (stat !== 'strength') return false;
+  return [block.rotation, ...(block.scheduleChanges ?? []).map((c) => c.rotation)].some((r) => r?.includes(id));
+}
+
 /** Days the block runs for: its full length, or up to `endedOn` if ended early. */
 export function totalDays(block: Block): number {
   const full = block.weeks * 7;

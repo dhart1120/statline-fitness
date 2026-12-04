@@ -83,8 +83,8 @@ Full tasks with acceptance criteria are in [todo.md](todo.md).
 - [ ] Commit 2, then review with the user
 
 ### Commit 3: Plan editor, migration, presets
-- [ ] Task 5: Store schedule methods and the Schedule editor
-- [ ] Task 6: Cardio workouts section and delete guards
+- [x] Task 5: Store schedule methods and the Schedule editor
+- [x] Task 6: Cardio workouts section and delete guards
 - [ ] Task 7: Wire `migrate()`, convert presets, remove the legacy path; SPEC §10a/§10b
 
 ### Checkpoint 3 (complete)

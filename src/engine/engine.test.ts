@@ -13,7 +13,7 @@ import {
 } from './block';
 import { addDays, weekdayOf } from './dates';
 import { legacyDays, legacyToCycle } from './legacy';
-import { baseXp, blockDays, withCycleChange, withScheduleChange } from './schedule';
+import { baseXp, blockDays, withCycleChange, withScheduleChange, workoutInUse } from './schedule';
 import { tierOf, xpFor } from './session';
 import { prescribe, scoreEntry } from './strength';
 import type { Block, CardioWorkout, Entry, Exercise, PlannedExercise, Session } from './types';
@@ -658,6 +658,20 @@ describe('legacy conversion', () => {
   it('leaves a plan already in cycle form untouched', () => {
     const converted = legacyToCycle(block);
     expect(legacyToCycle(converted)).toBe(converted);
+  });
+});
+
+describe('workoutInUse', () => {
+  const b: Block = { ...block, cycle: [{ strength: 'A', stamina: 'c1' }], scheduleChanges: [] };
+
+  it('finds a workout in the base cycle, a schedule change, or a weekday rotation', () => {
+    expect(workoutInUse(b, 'strength', 'A')).toBe(true);
+    expect(workoutInUse(b, 'stamina', 'c1')).toBe(true);
+    expect(workoutInUse(b, 'strength', 'B')).toBe(true); // still in the legacy rotation
+    expect(workoutInUse({ ...b, rotation: [] }, 'strength', 'B')).toBe(false);
+    expect(workoutInUse(b, 'stamina', 'A')).toBe(false); // ids are per stat
+    const later = withCycleChange(b, [{ stamina: 'c2' }], addDays(START, 3));
+    expect(workoutInUse(later, 'stamina', 'c2')).toBe(true);
   });
 });
 

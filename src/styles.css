@@ -823,6 +823,44 @@ select {
   color: var(--faint);
   font-weight: 500;
 }
+.cycle-week {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 12px 0 2px;
+}
+.cycle-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.cycle-week + .cycle-row,
+.cycle > .cycle-row:first-child {
+  border-top: 0;
+}
+.cycle-row select {
+  width: 100%;
+  min-width: 0;
+}
+.cycle-label {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cycle-label small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--faint);
+}
+.cycle-row.today .cycle-label small {
+  color: var(--text);
+}
 .chip.rot {
   display: inline-flex;
   align-items: center;
@@ -1108,9 +1146,11 @@ select {
 .segmented {
   display: flex;
   background: var(--card);
+  border: 0;
   border-radius: 12px;
   padding: 4px;
-  margin-bottom: 12px;
+  margin: 0 0 12px;
+  min-width: 0;
 }
 .segmented button {
   flex: 1;

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { addDays, localDate } from '../engine/dates';
-import { blockDay, endDate, scheduleOn, withScheduleChange } from '../engine/schedule';
-import type { Block, Exercise, Session } from '../engine/types';
+import { legacyToCycle } from '../engine/legacy';
+import { blockDay, endDate, scheduleOn, withCycleChange } from '../engine/schedule';
+import type { Block, CardioWorkout, CycleDay, Exercise, Session } from '../engine/types';
 import { cloudEnabled } from './firebase';
 import { EXERCISES, phase1Block } from './phase1';
 
@@ -105,6 +106,11 @@ const notify = () => {
   for (const l of listeners) l();
 };
 
+/** Change one block, in cycle form. */
+function updateCycleBlock(id: string, change: (b: Block) => Block) {
+  commit({ ...data, blocks: data.blocks.map((b) => (b.id === id ? change(legacyToCycle(b)) : b)) });
+}
+
 function commit(next: AppData) {
   const prev = data;
   data = next;
@@ -143,11 +149,22 @@ export const store = {
   updateBlock(id: string, patch: Partial<Block>) {
     commit({ ...data, blocks: data.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
   },
-  /** Schedule edits on a running block take effect tomorrow so today and history keep their meaning. */
-  setSchedule(id: string, slots: Block['slots'], rotation: string[], from: string) {
-    commit({
-      ...data,
-      blocks: data.blocks.map((b) => (b.id === id ? withScheduleChange(b, slots, rotation, from) : b)),
+  /**
+   * Set the plan's cycle. Edits on a running block take effect `from` (tomorrow) so today and history
+   * keep their meaning. A weekday plan is converted to cycle form first.
+   */
+  setSchedule(id: string, cycle: CycleDay[], from: string) {
+    updateCycleBlock(id, (b) => withCycleChange(b, cycle, from));
+  },
+  /** Add or replace a cardio workout (converting a weekday plan to cycle form first). */
+  saveCardioWorkout(blockId: string, workout: CardioWorkout) {
+    updateCycleBlock(blockId, (b) => ({ ...b, cardioWorkouts: { ...b.cardioWorkouts, [workout.id]: workout } }));
+  },
+  /** Remove a cardio workout. Callers check `workoutInUse` first. */
+  deleteCardioWorkout(blockId: string, id: string) {
+    updateCycleBlock(blockId, (b) => {
+      const { [id]: _gone, ...rest } = b.cardioWorkouts ?? {};
+      return { ...b, cardioWorkouts: rest };
     });
   },
   saveExercise(exercise: Exercise) {
@@ -167,18 +184,18 @@ export const store = {
     commit({ ...data, blocks: [...data.blocks, { ...block, status: 'planned' }] });
   },
   duplicateBlock(id: string, newBlockId: string, today: string): Block | undefined {
-    const src = data.blocks.find((b) => b.id === id);
-    if (!src) return undefined;
+    const found = data.blocks.find((b) => b.id === id);
+    if (!found) return undefined;
+    const src = legacyToCycle(found);
     // Bake the schedule in effect at the end of the source block into the copy's base schedule.
-    const { slots, rotation } = scheduleOn(src, endDate({ ...src, endedOn: undefined }));
+    const { cycle } = scheduleOn(src, endDate({ ...src, endedOn: undefined }));
     const copy: Block = {
       ...structuredClone(src),
       id: newBlockId,
       name: `${src.name} (copy)`,
       status: 'planned',
       startDate: today,
-      slots,
-      rotation,
+      cycle,
       scheduleChanges: [],
       endedOn: undefined,
     };

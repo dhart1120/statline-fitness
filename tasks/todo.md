@@ -110,7 +110,10 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
 
 ## Commit 3: Plan editor, migration, presets
 
-- [ ] Task 5: Store schedule methods and the Schedule editor
+- [x] Task 5: Store schedule methods and the Schedule editor
+  - Done note: committed together with Task 6. Converting a plan makes the old per-weekday cardio
+    editor write fields the engine ignores, so the two only work as a pair. `duplicateBlock` moved
+    here from Task 7 because its tests needed the new `setSchedule`.
   - Acceptance:
     - `store.setSchedule(id, cycle, from)` writes a cycle through `withScheduleChange`. On a
       block still in legacy form it first sets `cycle` / `cardioWorkouts` from `legacyToCycle`.
@@ -131,7 +134,7 @@ Every task ends with `npm run typecheck`, `npm run lint` and `npm test` passing.
   - Files: `src/data/store.ts`, `src/data/store.test.ts`, `src/data/syncDiff.test.ts`,
     `src/screens/plan/PlanScreen.tsx`, `src/styles.css`
 
-- [ ] Task 6: Cardio workouts section and delete guards
+- [x] Task 6: Cardio workouts section and delete guards
   - Acceptance:
     - Store methods `saveCardioWorkout(blockId, workout)` and
       `deleteCardioWorkout(blockId, id)`.
