@@ -1,6 +1,6 @@
 import { BONUS_RATE, PARTIAL_XP_FRACTION, TIER_FULL_AT, TIER_NO_CREDIT_BELOW } from './constants';
 import type { BlockDay } from './schedule';
-import { type EntryScore, lastPerformance, type Prescription, prescribe, scoreEntry } from './strength';
+import { type EntryScore, type Prescription, performances, prescribe, prescribeFrom, scoreEntry } from './strength';
 import type { Exercise, PlannedExercise, Session, Tier } from './types';
 
 export interface SessionResult {
@@ -37,7 +37,7 @@ export function prescriptionsFor(
     const exerciseId = chosen[planned.id] ?? planned.exerciseId;
     const exercise = exercises[exerciseId];
     if (!exercise) continue;
-    out[planned.id] = prescribe(planned, exercise, lastPerformance(exerciseId, prior));
+    out[planned.id] = prescribeFrom(planned, exercise, performances(exerciseId, prior));
   }
   return out;
 }
@@ -83,7 +83,9 @@ export function scoreSession(
     const exerciseId = entry?.exerciseId ?? p.exerciseId;
     const exercise = exercises[exerciseId];
     const rx = exercise
-      ? prescribe(p, exercise, entry?.swap === 'oneDay' ? undefined : lastPerformance(exerciseId, prior))
+      ? entry?.swap === 'oneDay'
+        ? prescribe(p, exercise)
+        : prescribeFrom(p, exercise, performances(exerciseId, prior))
       : { kind: 'calibration' as const, targets: [], atMax: false };
     const result = exercise ? scoreEntry(p, exercise, entry, rx) : { score: 0, bonus: 0 };
     return { planned: p, rx, result };
