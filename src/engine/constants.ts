@@ -7,4 +7,4 @@ export const TIER_FULL_AT = 0.9;
 export const PARTIAL_XP_FRACTION = 0.25;
 export const BONUS_RATE = 0.5;
 export const BONUS_PER_EXTRA_UNIT = 0.25;
-export const MISS_PENALTY_FRACTION = 1.0;
+export const MISS_PENALTY_FRACTION = 0.5;

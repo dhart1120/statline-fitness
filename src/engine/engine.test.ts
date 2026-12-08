@@ -333,7 +333,7 @@ describe('computeBlockState', () => {
     expect(state.strength.xp).toBe(0);
   });
 
-  it('subtracts one base for a miss after earning XP', () => {
+  it('subtracts half a base for a miss after earning XP', () => {
     const sat = addDays(START, 5);
     const nextTue = addDays(START, 8);
     const sessions = [
@@ -347,7 +347,7 @@ describe('computeBlockState', () => {
     const state = computeBlockState(block, sessions, ex, { today: nextTue, minutes: 600 });
     const base = baseXp(block, 'stamina');
     expect(state.days.find((d) => d.day.date === sat)!.status).toBe('missed');
-    expect(state.stamina.xp).toBeCloseTo(base); // 2 × base − 1 × base
+    expect(state.stamina.xp).toBeCloseTo(1.5 * base); // 2 × base − 0.5 × base
   });
 
   it('ignores sessions logged outside the window', () => {

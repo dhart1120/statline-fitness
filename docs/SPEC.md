@@ -187,8 +187,9 @@ Bonus only applies at the Full tier. With `BONUS_RATE = 0.5`, a session is worth
 ### 5.5 Misses
 
 A scheduled window that ends with no credited session (none logged, or No credit):
-**`−base` XP** to that day's stat. Combined with the forfeited session, a miss is
-effectively a swing of 2 sessions. XP floors at 0.
+**`−0.5 × base` XP** to that day's stat. Combined with the forfeited session, a miss is
+effectively a swing of 1.5 sessions: a done day plus a missed day nets half a session, not zero.
+XP floors at 0.
 
 Missed windows are evaluated **lazily on app open**: every scheduled day between the
 last evaluation and yesterday (window closed) with no credited session gets a miss
@@ -214,9 +215,11 @@ full-credit session (today's base XP), stopping at a full ring.
 
 - 18 strength sessions → base ≈ **55.6 XP**; 18 stamina sessions → base ≈ **55.6 XP**
 - Perfect attendance, no bonuses → 1000 XP → 4/4 (with 100 XP of slack)
-- One missed lift → −111 → 889 → just under 4/4; recoverable with ~2 sessions' worth
-  of bonus spread over the plan (e.g. a few weight jumps)
-- Two misses → 778 → 4/4 needs strong, consistent progression
+- One missed lift → −83 → 917 → still 4/4, with little slack left
+- Two misses → 833 → under 4/4; needs 67 XP of bonus. A session's bonus is worth at most
+  `0.5 × base` ≈ 28 XP, so that's ~2–3 sessions of full bonus, or steady small gains
+- Three misses → 750 → needs 150 XP of bonus (~5–6 sessions of full bonus): strong, consistent
+  progression
 
 ### 5.8 Tunable constants
 
@@ -229,7 +232,7 @@ full-credit session (today's base XP), stopping at a full ring.
 | `PARTIAL_XP_FRACTION` | 0.25 |
 | `BONUS_RATE` | 0.5 |
 | `BONUS_PER_EXTRA_REP` | 0.25 |
-| `MISS_PENALTY_FRACTION` | 1.0 (× base) |
+| `MISS_PENALTY_FRACTION` | 0.5 (× base) |
 | `DEFAULT_WINDOW` | 04:00–23:59 local |
 
 ### 5.9 Days, sessions and weekly budgets
