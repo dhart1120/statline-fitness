@@ -201,9 +201,10 @@ full-credit session (today's base XP), stopping at a full ring.
 - 18 strength sessions → base ≈ **55.6 XP**; 18 stamina sessions → base ≈ **55.6 XP**
 - Perfect attendance, no bonuses → 1000 XP → 4/4 (with 100 XP of slack)
 - One missed lift → −83 → 917 → still 4/4, with little slack left
-- Two misses → 833 → under 4/4; recoverable with ~1.2 sessions' worth of bonus spread over
-  the plan (e.g. a few weight jumps)
-- Three misses → 750 → 4/4 needs strong, consistent progression
+- Two misses → 833 → under 4/4; needs 67 XP of bonus. A session's bonus is worth at most
+  `0.5 × base` ≈ 28 XP, so that's ~2–3 sessions of full bonus, or steady small gains
+- Three misses → 750 → needs 150 XP of bonus (~5–6 sessions of full bonus): strong, consistent
+  progression
 
 ### 5.8 Tunable constants
 
