@@ -247,6 +247,21 @@ describe('full credit at the bottom of the range, bonus for beating your best', 
     expect(score(did(25, 12, 12, 12), did(30, 10, 10, 10)).score).toBeCloseTo(600 / 720);
   });
 
+  it('measures the best against the weight it was done at, not an older stint at that weight', () => {
+    const recent = did(30, 8, 8, 8);
+    expect(score(did(30, 9, 9, 9), recent, did(25, 8, 8, 8), did(30, 12, 12, 11)).bonus).toBe(0.75);
+  });
+
+  it('gives no bonus for repeating bodyweight reps above the range', () => {
+    const pushUp: PlannedExercise = { id: 'A1', exerciseId: 'push-up', sets: 3, min: 8, max: 12 };
+    const pu = ex['push-up']!;
+    const last = entry('push-up', [{ reps: 20 }, { reps: 20 }, { reps: 20 }]);
+    const rx = prescribe(pushUp, pu, last);
+    expect(rx.toBeat).toBe(60);
+    expect(scoreEntry(pushUp, pu, last, rx)).toEqual({ score: 1, bonus: 0 });
+    expect(scoreEntry(pushUp, pu, entry('push-up', [{ reps: 21 }, { reps: 20 }, { reps: 20 }]), rx).bonus).toBe(0.25);
+  });
+
   it('compares the bonus by total reps, not set by set', () => {
     expect(score(did(30, 12, 10, 8), did(30, 10, 10, 10)).bonus).toBe(0);
     expect(score(did(30, 12, 10, 9), did(30, 10, 10, 10)).bonus).toBe(0.25);

@@ -85,13 +85,14 @@ export function prescribe(
     return { kind: 'jump', load: lastLoad, loads, targets: lastValues, atMax: false };
   }
   const atMax = allTop && isLoaded(exercise) && lastLoad !== undefined;
-  const toBeat = bestAtWeight(planned, exercise, sets, earlier, atMax);
+  const toBeat = bestAtWeight(planned, exercise, sets, earlier, canExceedRange(exercise, atMax));
   return { kind: 'progress', load: lastLoad, loads, targets: lastValues, toBeat, atMax };
 }
 
 /**
- * Total of the best performance at last time's weights, looking back until the weight changed. Comparing with the best, not just last time, means holding back one session and
- * recovering the next earns no bonus.
+ * Total of the best performance at last time's weights, looking back until the weight changed.
+ * Comparing with the best, not just last time, means holding back one session and recovering the
+ * next earns no bonus.
  */
 function bestAtWeight(
   planned: PlannedExercise,
@@ -126,8 +127,8 @@ export interface EntryScore {
 }
 
 /** Reps above the range only count when you can't add load (bodyweight, holds, or at max). */
-function canExceedRange(exercise: Exercise, rx: Prescription) {
-  return !isLoaded(exercise) || rx.atMax;
+function canExceedRange(exercise: Exercise, atMax: boolean) {
+  return !isLoaded(exercise) || atMax;
 }
 
 export function scoreEntry(
@@ -146,7 +147,7 @@ export function scoreEntry(
     return { score: Math.min(1, done / (planned.sets * planned.min)), bonus: 0 };
   }
 
-  const uncapped = canExceedRange(exercise, rx);
+  const uncapped = canExceedRange(exercise, rx.atMax);
   const counted = (s: LoggedSet) => (uncapped ? value(exercise, s) : Math.min(value(exercise, s), planned.max));
   const weighted = isLoaded(exercise) && rx.load !== undefined;
   const loadOf = (s: LoggedSet) => (weighted ? (s.load ?? 0) : 1);
