@@ -158,7 +158,7 @@ export function fmtSet(ex: Exercise | undefined, s: LoggedSet): string {
 /** Guidance under the exercise name in the logger, one string per line. */
 export function rxHint(planned: PlannedExercise, exercise: Exercise, rx: Prescription): string[] {
   const loaded = exercise.type === 'weighted_reps';
-  // Last time's weights and per-set targets are the placeholders, so the line shows the plan's range.
+  // Last time's weights and reps are the placeholders, so the line shows the plan's range.
   const range = rangeText(planned, exercise);
   if (rx.kind === 'calibration') {
     return [`Target ${range}${loaded ? ' — pick a weight that leaves reps in the tank' : ''}`];
@@ -166,8 +166,16 @@ export function rxHint(planned: PlannedExercise, exercise: Exercise, rx: Prescri
   if (rx.kind === 'jump') {
     return [`Target ${range}`, `You topped the range — go heavier and aim for ${planned.min}+ reps.`];
   }
-  if (rx.atMax) return [`Target ${range} — at max load, add reps.`];
-  return [`Target ${range} — match or beat it.`];
+  // Placeholders are last time as logged; the bonus is measured against the best at this weight.
+  const timed = exercise.type === 'timed_hold';
+  const unit = timed ? 's' : ' reps';
+  // Above the range, reps only count once you're at max load: say so when last time went over.
+  const over = loaded && !rx.atMax && rx.targets.some((v) => v > planned.max);
+  const credit =
+    `${planned.min}${unit} a set is full credit. Beat ${rx.toBeat ?? 0}${unit} total for a bonus` +
+    (over ? ` (reps over ${planned.max} don't count).` : '.');
+  if (rx.atMax) return [`Target ${range} — at max load, add reps.`, credit];
+  return [`Target ${range}`, credit];
 }
 
 export function RxTag({ rx }: { rx: Prescription | undefined }) {

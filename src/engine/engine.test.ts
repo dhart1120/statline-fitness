@@ -57,17 +57,17 @@ describe('schedule', () => {
 describe('prescribe (double progression)', () => {
   it('calibrates with no history', () => {
     const rx = prescribe(legPress, ex['leg-press']!);
-    expect(rx).toMatchObject({ kind: 'calibration', targets: [10, 10, 10] });
+    expect(rx).toMatchObject({ kind: 'calibration', targets: [] });
   });
 
   it('flags a weight jump but keeps the last weight for the user to raise', () => {
     const rx = prescribe(legPress, ex['leg-press']!, entry('leg-press', sets(180, 12, 12, 12)));
-    expect(rx).toMatchObject({ kind: 'jump', load: 180, loads: [180, 180, 180], targets: [10, 10, 10] });
+    expect(rx).toMatchObject({ kind: 'jump', load: 180, loads: [180, 180, 180], targets: [12, 12, 12] });
   });
 
   it('keeps each set’s own weight, filling missing sets with the first set’s', () => {
     const rx = prescribe(legPress, ex['leg-press']!, entry('leg-press', [...sets(160, 12), ...sets(180, 11)]));
-    expect(rx).toMatchObject({ kind: 'progress', load: 160, loads: [160, 180, 160], targets: [12, 11, 10] });
+    expect(rx).toMatchObject({ kind: 'progress', load: 160, loads: [160, 180, 160], targets: [12, 11] });
   });
 
   it('asks to match last time otherwise', () => {
@@ -187,6 +187,84 @@ describe('scoreEntry', () => {
       score: 1,
       bonus: 0.5,
     });
+  });
+});
+
+describe('full credit at the bottom of the range, bonus for beating your best', () => {
+  const curl: PlannedExercise = { id: 'A1', exerciseId: 'db-curl', sets: 3, min: 8, max: 12 };
+  const dc = ex['db-curl']!;
+  const did = (load: number, ...reps: number[]) => entry('db-curl', sets(load, ...reps));
+  /** Score `today` with `history` as earlier performances, newest first. */
+  const score = (today: Entry, ...history: Entry[]) =>
+    scoreEntry(curl, dc, today, prescribe(curl, dc, history[0], history.slice(1)));
+
+  it('gives full credit for the bottom of the range, whatever last time was', () => {
+    expect(score(did(30, 8, 8, 8), did(30, 9, 9, 9))).toEqual({ score: 1, bonus: 0 });
+    expect(score(did(30, 8, 8, 8), did(30, 12, 12, 11))).toEqual({ score: 1, bonus: 0 });
+  });
+
+  it('scores a standard curl progression as full every time', () => {
+    const s1 = did(30, 10, 10, 10);
+    const s2 = did(30, 12, 12, 12);
+    const s3 = did(35, 8, 8, 8);
+    expect(score(s2, s1)).toEqual({ score: 1, bonus: 1 }); // +6 reps
+    expect(score(s3, s2, s1)).toEqual({ score: 1, bonus: 1 }); // heavier on every set
+    expect(score(did(35, 8, 8, 8), s3, s2, s1)).toEqual({ score: 1, bonus: 0 }); // best at 35 resets
+  });
+
+  it('credits a missed weight increase, then expects the new weight next time', () => {
+    const tryOne = did(35, 8, 7, 6);
+    const before = did(30, 12, 12, 12);
+    expect(score(tryOne, before)).toEqual({ score: 1, bonus: 0 });
+    expect(score(did(35, 8, 8, 8), tryOne, before)).toEqual({ score: 1, bonus: 0.75 });
+    expect(score(did(35, 8, 7, 6), tryOne, before).score).toBeCloseTo(0.875);
+    expect(score(did(30, 8, 8, 8), tryOne, before).score).toBeCloseTo(720 / 840);
+  });
+
+  it('gives no bonus for recovering after holding back', () => {
+    const best = did(30, 10, 10, 10);
+    const dip = did(30, 10, 10, 8);
+    expect(score(dip, best)).toEqual({ score: 1, bonus: 0 });
+    expect(score(did(30, 10, 10, 10), dip, best)).toEqual({ score: 1, bonus: 0 });
+    expect(score(did(30, 11, 10, 10), dip, best)).toEqual({ score: 1, bonus: 0.25 });
+  });
+
+  it('only looks back to the last weight change for the best', () => {
+    const older = did(25, 12, 12, 12);
+    expect(score(did(30, 9, 9, 9), did(30, 8, 8, 8), older)).toEqual({ score: 1, bonus: 0.75 });
+  });
+
+  it('shows last time as logged, and keeps the best at this weight for the bonus', () => {
+    const rx = prescribe(curl, dc, did(30, 10, 10, 8), [did(30, 10, 10, 10)]);
+    expect(rx).toMatchObject({ targets: [10, 10, 8], toBeat: 30 });
+  });
+
+  it('shows reps above the range as logged, but does not count them toward the bonus mark', () => {
+    expect(prescribe(curl, dc, did(30, 14, 12, 11))).toMatchObject({ targets: [14, 12, 11], toBeat: 35 });
+  });
+
+  it('does not let extra reps make up for a lighter weight', () => {
+    expect(score(did(25, 12, 12, 12), did(30, 10, 10, 10)).score).toBeCloseTo(600 / 720);
+  });
+
+  it('measures the best against the weight it was done at, not an older stint at that weight', () => {
+    const recent = did(30, 8, 8, 8);
+    expect(score(did(30, 9, 9, 9), recent, did(25, 8, 8, 8), did(30, 12, 12, 11)).bonus).toBe(0.75);
+  });
+
+  it('gives no bonus for repeating bodyweight reps above the range', () => {
+    const pushUp: PlannedExercise = { id: 'A1', exerciseId: 'push-up', sets: 3, min: 8, max: 12 };
+    const pu = ex['push-up']!;
+    const last = entry('push-up', [{ reps: 20 }, { reps: 20 }, { reps: 20 }]);
+    const rx = prescribe(pushUp, pu, last);
+    expect(rx.toBeat).toBe(60);
+    expect(scoreEntry(pushUp, pu, last, rx)).toEqual({ score: 1, bonus: 0 });
+    expect(scoreEntry(pushUp, pu, entry('push-up', [{ reps: 21 }, { reps: 20 }, { reps: 20 }]), rx).bonus).toBe(0.25);
+  });
+
+  it('compares the bonus by total reps, not set by set', () => {
+    expect(score(did(30, 12, 10, 8), did(30, 10, 10, 10)).bonus).toBe(0);
+    expect(score(did(30, 12, 10, 9), did(30, 10, 10, 10)).bonus).toBe(0.25);
   });
 });
 

@@ -5,7 +5,7 @@ import { windowInfo } from '../data/useClock';
 import { chronological, computeBlockState, lastNote } from '../engine/block';
 import { blockDay } from '../engine/schedule';
 import { scoreSession } from '../engine/session';
-import { lastPerformance, type Prescription, prescribe } from '../engine/strength';
+import { type Prescription, performances, prescribe, prescribeFrom } from '../engine/strength';
 import type { Entry, Exercise, PlannedExercise, Session } from '../engine/types';
 import { Icon, RxTag, rankLabel, rxHint } from '../ui/components';
 import { fmtDate } from './Today';
@@ -74,7 +74,7 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
     let rx = rxCache.get(key);
     if (!rx) {
       const ex = exercises[exerciseId]!;
-      rx = onPlan(p).includes(exerciseId) ? prescribe(p, ex, lastPerformance(exerciseId, prior)) : prescribe(p, ex);
+      rx = onPlan(p).includes(exerciseId) ? prescribeFrom(p, ex, performances(exerciseId, prior)) : prescribe(p, ex);
       rxCache.set(key, rx);
     }
     return rx;
@@ -239,7 +239,9 @@ export function LogStrength({ data, block, exercises, state, clock, date, existi
           )}
         </div>
         <p className="note">
-          {existing ? 'Editing a logged workout. XP is recalculated when you save.' : 'Grey numbers are your targets.'}{' '}
+          {existing
+            ? 'Editing a logged workout. XP is recalculated when you save.'
+            : 'Grey numbers are what you did last time.'}{' '}
           Tap ✓ to log a set as prescribed, or type what you did. Tap a set number to mark it as a failure or remove it.
         </p>
 

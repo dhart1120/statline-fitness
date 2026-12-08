@@ -123,25 +123,40 @@ range `[repMin, repMax]`, and the **last non-swap performance of that exercise i
 plan**:
 
 **Prescription (today's target)**
-- **No history** (calibration): target = `n × repMin` reps at the weight you choose.
+- **No history** (calibration): target = `n × repMin` reps at the weight you choose. The logger's
+  rep boxes start empty.
 - **Last time every working set hit `repMax`** → *weight jump earned* ("▲ weight up"):
   the app suggests **last time's load for each set** — the user decides how much to add (the
-  app can't know the gym's plate/dumbbell options). Target reps = `repMin` per set.
-- **Otherwise**: target = same load per set, match last time's reps per set.
+  app can't know the gym's plate/dumbbell options). Full credit needs `repMin` per set.
+- **Otherwise**: same load per set. Full credit needs `repMin` on every set; the reps to beat for
+  bonus are your **best at this weight**: the most reps (in total) of any performance since the
+  load last changed, last time included.
+
+The logger's grey numbers are always last time's weights and reps **as logged**, so you adjust from
+what you really did; sets you didn't do last time are empty. The hint names the bonus mark as a
+total ("beat 30 reps total"), since the bonus compares totals, not set by set.
 
 Loads are **per set**: set *i*'s target load is set *i*'s load last time (working sets in order),
 so pyramids and drop sets compare like with like. Sets beyond last time's count use the first
 set's load.
 
 **Exercise score** `e = actualWork / targetWork`, capped at 1.0, where
-`work = Σ (reps × load)` over working sets, with target work using each set's own target load
-(load = 1 for bodyweight; seconds instead of reps for holds). Reps above `repMax` don't count toward work unless the exercise is
-at `maxLoad`.
+`actualWork = Σ (min(reps, repMin) × load)` over working sets and
+`targetWork = Σ (repMin × target load)`: the bottom of the range on every set at the same set's
+load last time (load = 1 for bodyweight; seconds instead of reps for holds). Hitting `repMin` at
+last time's weight is always full credit, whatever reps you did last time. Reps past `repMin` only
+feed the bonus, so going lighter costs credit in proportion and extra reps can't make it up
+(25 lb × 12 after 30 lb scores 0.83). On a weight-up day the target load is still last time's, so
+a heavier attempt that misses a few reps can still score 1.0; next time the new weight is the
+target.
 
 **Exercise bonus** `b ∈ [0, 1]` (only when not calibrating and not a swap):
 - Weight-up day: every set ≥ `repMin`, none lighter than the same set last time → **b = share of sets that went heavier than the same set last time** (all heavier = 1.0, by any amount)
-- Otherwise, extra reps vs last time with no set lighter than last time → **b = 0.25 per extra rep**, max 1.0
-- At `maxLoad`, reps above `repMax` count as extra reps (progression by reps)
+- Otherwise, extra reps vs your best at this weight with no set lighter than last time →
+  **b = 0.25 per extra rep**, max 1.0. Measuring against the best, not just last time, means
+  holding back one session and recovering the next earns nothing: only new reps or more weight do.
+- Reps above `repMax` don't count toward the bonus, except at `maxLoad` (progression by reps), for
+  bodyweight and for holds
 
 **Skipped exercise** → `e = 0`, `b = 0`.
 
