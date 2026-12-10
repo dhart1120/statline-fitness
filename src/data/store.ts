@@ -1,27 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { addDays, localDate } from '../engine/dates';
 import { legacyToCycle } from '../engine/legacy';
-import { blockDay, endDate, scheduleOn, withCycleChange } from '../engine/schedule';
+import { endDate, scheduleOn, withCycleChange } from '../engine/schedule';
 import type { Block, CardioWorkout, CycleDay, Exercise, Session } from '../engine/types';
+import type { AppData, Profile } from './appData';
 import { cloudEnabled } from './firebase';
+import { migrate } from './migrate';
 import { EXERCISES, phase1Block } from './phase1';
 
-export interface Profile {
-  name: string;
-  windowStart: string;
-  windowEnd: string;
-  /** Testing only: pretend it's this local date/time. */
-  clockOverride?: { date: string; time: string };
-}
-
-export interface AppData {
-  version: 1;
-  profile: Profile;
-  exercises: Exercise[];
-  blocks: Block[];
-  activeBlockId: string;
-  sessions: Session[];
-}
+export type { AppData, Profile } from './appData';
+export { migrate };
 
 /**
  * All reads and writes go through this module. Where data is saved is up to the backend: this
@@ -58,27 +46,6 @@ function load(): AppData {
   const fresh = seed();
   localStorage.setItem(KEY, JSON.stringify(fresh));
   return fresh;
-}
-
-/**
- * Bring stored data up to date. Weekday plans become cycles (same days, legacy fields kept); older
- * sessions predate plan snapshots, so they're frozen against the plan as it is now. Plans already in
- * cycle form come back as the same objects, so loading doesn't rewrite them.
- */
-export function migrate(d: AppData): AppData {
-  const converted = d.blocks.map(legacyToCycle);
-  const blocks = converted.every((b, i) => b === d.blocks[i]) ? d.blocks : converted;
-  const sessions = d.sessions.map((s) => {
-    if (s.planned || s.staminaPlan) return s;
-    const block = blocks.find((b) => b.id === s.blockId);
-    const day = block && blockDay(block, s.windowDate);
-    if (!day) return s;
-    return s.stat === 'strength' ? { ...s, planned: day.template?.exercises } : { ...s, staminaPlan: day.stamina };
-  });
-  // Newer builds add exercises to the starter library (used by pre-built plans).
-  const have = new Set(d.exercises.map((e) => e.id));
-  const exercises = [...d.exercises, ...EXERCISES.filter((e) => !have.has(e.id))];
-  return { ...d, blocks, sessions, exercises };
 }
 
 /** Is the block currently running (started, not past its end, not ended early)? */
