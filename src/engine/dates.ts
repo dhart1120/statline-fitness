@@ -41,3 +41,29 @@ export function parseTime(hhmm: string): number {
 export function minutesOfDay(d: Date = new Date()): number {
   return d.getHours() * 60 + d.getMinutes();
 }
+
+/**
+ * The local date and minutes of `at` in an IANA time zone, for code that runs elsewhere (the
+ * reminders function runs in UTC). An unknown zone falls back to UTC.
+ */
+export function clockIn(timeZone: string, at: Date): { today: string; minutes: number } {
+  let fmt: Intl.DateTimeFormat;
+  try {
+    fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+  } catch {
+    return clockIn('UTC', at);
+  }
+  const part = (type: Intl.DateTimeFormatPartTypes) => fmt.formatToParts(at).find((p) => p.type === type)?.value ?? '0';
+  return {
+    today: `${part('year')}-${part('month')}-${part('day')}`,
+    minutes: Number(part('hour')) * 60 + Number(part('minute')),
+  };
+}
