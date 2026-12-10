@@ -176,6 +176,14 @@ describe('profile and exercises', () => {
     expect(store.get().profile).toMatchObject({ name: 'Sam', windowStart: '05:00', windowEnd: '23:59' });
   });
 
+  it('saves reminder settings and turns them off by clearing them', () => {
+    const reminders = { timeZone: 'America/Chicago', morning: '08:00', lastCall: '21:30' };
+    store.updateProfile({ reminders });
+    expect(store.get().profile.reminders).toEqual(reminders);
+    store.updateProfile({ reminders: undefined });
+    expect(store.get().profile.reminders).toBeUndefined();
+  });
+
   it('adds a new exercise and updates an existing one in place', () => {
     const mine: Exercise = {
       id: 'mine',

@@ -25,6 +25,9 @@ library, no CSS framework.
 - Build: `npm run build` (typecheck + production build to `dist/`)
 - Deploy: pushing to `main` deploys automatically once CI passes (Hosting + Firestore rules).
   `npm run deploy` deploys the same targets from a local machine; only run it when the user asks.
+- Functions (push reminders, `functions/`, own `package.json`): `npm --prefix functions run build`
+  typechecks and bundles; `npm run deploy:functions` deploys. CI doesn't deploy functions; only run
+  it when the user asks.
 
 Before calling a change done: `npm run typecheck`, `npm run lint` and `npm test` all pass. CI
 (`.github/workflows/ci.yml`) runs `npm ci`, `npm run lint`, `npm test` and `npm run build` on
@@ -44,6 +47,10 @@ production release.
 - `src/data/phase1.ts`, `presets.ts` — seed library and sample plans.
 - `src/screens/` — one file per screen; `screens/plan/` is the plan editor.
 - `src/ui/components.tsx` — shared `Icon`, `Ring`, `Toast`, etc.
+- `functions/src/index.ts` — scheduled Cloud Function that sends push reminders, bundling the
+  engine (`engine/reminders.ts`) and `data/migrate.ts`; it can't import React or the Firebase client
+  SDK. `data/push.ts` and `screens/RemindersSettings.tsx` are the app side
+  ([docs/SPEC-reminders.md](docs/SPEC-reminders.md)).
 
 ## Conventions
 

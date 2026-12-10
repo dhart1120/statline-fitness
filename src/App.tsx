@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { setBadge } from './data/push';
 import { useAppData } from './data/store';
 import { useClock } from './data/useClock';
 import { computeBlockState } from './engine/block';
+import { openStatsToday } from './engine/reminders';
 import type { Stat } from './engine/types';
 import { HistoryScreen } from './screens/History';
 import { LogStamina } from './screens/LogStamina';
@@ -39,6 +41,10 @@ export default function App() {
     () => computeBlockState(block, data.sessions, exercises, clock, data.profile.windowEnd),
     [block, data.sessions, exercises, clock.today, clock.minutes, data.profile.windowEnd],
   );
+
+  // The Home Screen badge counts today's open sessions; logging the last one clears it.
+  const openToday = openStatsToday(state, clock.today).length;
+  useEffect(() => setBadge(openToday), [openToday]);
 
   useEffect(() => {
     if (!toast) return;

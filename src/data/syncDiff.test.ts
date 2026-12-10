@@ -50,6 +50,13 @@ describe('syncDiff', () => {
     expect(last().meta?.blocks[0]?.name).toBe('Renamed');
   });
 
+  it('writes only the user document when reminder settings change', () => {
+    store.updateProfile({ reminders: { timeZone: 'UTC', afternoon: '17:00' } });
+    expect(last().meta?.profile.reminders).toEqual({ timeZone: 'UTC', afternoon: '17:00' });
+    expect(last().upserts).toEqual([]);
+    expect(last().deletes).toEqual([]);
+  });
+
   it('writes both the plans and the deleted sessions when a plan is deleted', () => {
     store.createBlock({ ...phase1Block(START), id: 'p2' });
     store.saveSession(session('c', { blockId: 'p2' }));

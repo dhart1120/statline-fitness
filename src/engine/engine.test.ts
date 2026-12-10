@@ -8,14 +8,17 @@ import {
   exerciseHistory,
   lastCardioNote,
   lastNote,
+  planStreak,
   rankFor,
   ringFor,
   ringWith,
 } from './block';
-import { addDays, weekdayOf } from './dates';
+import { MISS_PENALTY_FRACTION } from './constants';
+import { addDays, clockIn, parseTime, weekdayOf } from './dates';
 import { legacyDays, legacyToCycle } from './legacy';
 import { asWeekdayPlan, PHASE1_SLOTS, weekdayPhase1 } from './legacyFixture';
-import { baseXp, blockDays, withCycleChange, workoutInUse } from './schedule';
+import { buildReminder, dueReminder, openStatsToday, type ReminderSettings, reminderSlots } from './reminders';
+import { baseXp, blockDay, blockDays, withCycleChange, workoutInUse } from './schedule';
 import { tierOf, xpFor } from './session';
 import { prescribe, scoreEntry } from './strength';
 import type { Block, CardioWorkout, CycleDay, Entry, Exercise, PlannedExercise, Session } from './types';
@@ -973,3 +976,171 @@ describe('streak', () => {
     });
   });
 });
+
+describe('reminders', () => {
+  const settings: ReminderSettings = {
+    timeZone: 'America/Chicago',
+    morning: '08:00',
+    afternoon: '17:00',
+    lastCall: '21:30',
+  };
+  const at = (time: string, today = START) => ({ today, minutes: parseTime(time) });
+
+  describe('reminderSlots', () => {
+    it('lists every half hour with 12-hour labels', () => {
+      const slots = reminderSlots();
+      expect(slots).toHaveLength(48);
+      expect(slots[0]).toEqual({ value: '00:00', label: '12:00 AM' });
+      expect(slots[37]).toEqual({ value: '18:30', label: '6:30 PM' });
+    });
+
+    it('limits last call to slots before the window closes', () => {
+      expect(reminderSlots('21:00').at(-1)?.value).toBe('20:30');
+      expect(reminderSlots('23:59').at(-1)?.value).toBe('23:30');
+    });
+  });
+
+  describe('dueReminder', () => {
+    it('is quiet before the first time', () => {
+      expect(dueReminder(settings, '23:59', at('07:30'), {})).toBeUndefined();
+    });
+
+    it('is due in its slot, rounding a run that starts late in the slot', () => {
+      expect(dueReminder(settings, '23:59', at('17:00'), {})).toEqual({ kind: 'afternoon', covers: ['afternoon'] });
+      expect(dueReminder(settings, '23:59', { today: START, minutes: parseTime('17:00') + 1 }, {})?.kind).toBe(
+        'afternoon',
+      );
+    });
+
+    it('catches up one slot late, but drops a reminder two slots late', () => {
+      expect(dueReminder(settings, '23:59', at('08:30'), {})?.kind).toBe('morning');
+      expect(dueReminder(settings, '23:59', at('09:00'), {})).toBeUndefined();
+    });
+
+    it('sends each kind once a day', () => {
+      expect(dueReminder(settings, '23:59', at('17:30'), { afternoon: START })).toBeUndefined();
+      expect(dueReminder(settings, '23:59', at('17:00', addDays(START, 1)), { afternoon: START })?.kind).toBe(
+        'afternoon',
+      );
+    });
+
+    it('sends only the later of two due kinds, covering both', () => {
+      const close = { ...settings, afternoon: '21:00' };
+      expect(dueReminder(close, '23:59', at('21:30'), {})).toEqual({
+        kind: 'lastCall',
+        covers: ['afternoon', 'lastCall'],
+      });
+    });
+
+    it('drops times at or after the window close, and times off the half hour', () => {
+      expect(dueReminder(settings, '21:30', at('21:30'), {})).toBeUndefined();
+      expect(dueReminder({ ...settings, afternoon: '17:15' }, '23:59', at('17:30'), {})).toBeUndefined();
+    });
+
+    it('sends nothing for kinds that are off', () => {
+      expect(dueReminder({ timeZone: 'UTC' }, '23:59', at('17:00'), {})).toBeUndefined();
+    });
+  });
+
+  describe('buildReminder', () => {
+    const win = { windowStart: '04:00', windowEnd: '23:59' };
+    const stateAt = (b: Block, sessions: Session[], time: string, today = START) =>
+      computeBlockState(b, sessions, ex, at(time, today));
+
+    it('names the open workout and counts it on the badge', () => {
+      const m = buildReminder('afternoon', stateAt(block, [], '17:00'), undefined, at('17:00'), win);
+      expect(m).toEqual({ title: 'Still open: Day A', body: 'Window closes at 11:59 PM.', badge: 1 });
+    });
+
+    it('sends nothing on a rest day', () => {
+      const sunday = addDays(START, 6);
+      expect(buildReminder('afternoon', stateAt(block, [], '17:00', sunday), undefined, at('17:00', sunday), win)).toBe(
+        undefined,
+      );
+    });
+
+    it('sends nothing once today is credited', () => {
+      const done = computeBlockState(block, [fullLift(START)], ex, at('17:00'));
+      expect(openStatsToday(done, START)).toEqual([]);
+      expect(buildReminder('lastCall', done, undefined, at('21:30'), win)).toBeUndefined();
+    });
+
+    it('lists only the session still open on a two-session day', () => {
+      const both: Block = { ...block, cycle: [{ strength: 'A', stamina: 'cardio-tue' }] };
+      const open = buildReminder('morning', stateAt(both, [], '08:00'), undefined, at('08:00'), win);
+      expect(open?.title).toBe('Today: Day A + Cardio 30–40 min');
+      expect(open?.badge).toBe(2);
+      const cardio: Session = {
+        id: 'c1',
+        blockId: both.id,
+        windowDate: START,
+        loggedAt: `${START}T07:00:00`,
+        stat: 'stamina',
+        entries: [],
+        cardio: { minutes: 40, activity: 'Bike' },
+        checklist: { '10 min mobility': true },
+      };
+      const half = buildReminder('afternoon', stateAt(both, [cardio], '17:00'), undefined, at('17:00'), win);
+      expect(half).toMatchObject({ title: 'Still open: Day A', badge: 1 });
+    });
+
+    it('puts the streak on the line at last call, or the XP a miss costs', () => {
+      const state = stateAt(block, [], '21:30');
+      expect(buildReminder('lastCall', state, { count: 6, since: START }, at('21:30'), win)?.body).toBe(
+        'Closes at 11:59 PM. Your 6-day streak ends tonight.',
+      );
+      const penalty = Math.round(baseXp(block, 'strength') * MISS_PENALTY_FRACTION);
+      expect(buildReminder('lastCall', state, { count: 1, since: START }, at('21:30'), win)?.body).toBe(
+        `Closes at 11:59 PM. Skipping costs ${penalty} Strength XP.`,
+      );
+    });
+
+    it('says when the window opens if the morning reminder comes first', () => {
+      const late = { windowStart: '09:00', windowEnd: '23:59' };
+      const m = buildReminder('morning', stateAt(block, [], '08:00'), { count: 3, since: START }, at('08:00'), late);
+      expect(m?.body).toBe('Window opens at 9:00 AM · 3-day streak');
+    });
+  });
+});
+
+describe('clockIn', () => {
+  it('reads the local date and time in a time zone', () => {
+    const at = new Date('2026-12-10T03:30:00Z');
+    expect(clockIn('America/Chicago', at)).toEqual({ today: '2026-12-09', minutes: 21 * 60 + 30 });
+    expect(clockIn('Asia/Kolkata', at)).toEqual({ today: '2026-12-10', minutes: 9 * 60 });
+  });
+
+  it('falls back to UTC for an unknown zone', () => {
+    expect(clockIn('Nowhere/Else', new Date('2026-12-10T00:00:00Z'))).toEqual({ today: '2026-12-10', minutes: 0 });
+  });
+});
+
+describe('planStreak', () => {
+  it('counts credited days across plans and skips planned ones', () => {
+    // A queued plan over the same dates would turn Monday into a miss if it counted.
+    const next: Block = { ...phase1Block(START), id: 'next', status: 'planned' };
+    const sessions = [fullLift(START)];
+    const clock = { today: addDays(START, 1), minutes: 600 };
+    expect(planStreak([block, next], sessions, ex, clock, '23:59')).toEqual({ count: 1, since: START });
+  });
+});
+
+/** A lift that gets full credit on a Phase 1 day: the bottom of every rep range. */
+function fullLift(date: string): Session {
+  const template = blockDay(block, date)!.template!;
+  return {
+    id: `full-${date}`,
+    blockId: block.id,
+    windowDate: date,
+    loggedAt: `${date}T07:00:00`,
+    stat: 'strength',
+    entries: template.exercises.map((p) => ({
+      plannedExerciseId: p.id,
+      exerciseId: p.exerciseId,
+      swap: 'none',
+      sets: Array.from({ length: p.sets }, () =>
+        ex[p.exerciseId]!.type === 'timed_hold' ? { seconds: p.min } : { load: 50, reps: p.min },
+      ),
+    })),
+  };
+}

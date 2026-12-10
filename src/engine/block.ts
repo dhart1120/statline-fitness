@@ -212,3 +212,24 @@ export function currentStreak(days: DayResult[], today: string): Streak | undefi
   }
   return count > 0 ? { count, since } : undefined;
 }
+
+/**
+ * The streak across every started plan's scheduled days (later plans win a shared date). Pass the
+ * active plan's already-computed state to reuse it.
+ */
+export function planStreak(
+  blocks: Block[],
+  sessions: Session[],
+  exercises: Record<string, Exercise>,
+  clock: Clock,
+  windowEnd: string,
+  known?: { blockId: string; state: BlockState },
+): Streak | undefined {
+  const allDays = new Map<string, DayResult>();
+  for (const b of blocks.filter((x) => x.status !== 'planned').sort((a, c) => a.startDate.localeCompare(c.startDate))) {
+    const days =
+      b.id === known?.blockId ? known.state.days : computeBlockState(b, sessions, exercises, clock, windowEnd).days;
+    for (const d of days) allDays.set(d.day.date, d);
+  }
+  return currentStreak([...allDays.values()], clock.today);
+}

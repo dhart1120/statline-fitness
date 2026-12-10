@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import type { AppCtx } from '../App';
 import { APP_NAME } from '../appName';
 import { type WindowInfo, windowInfo } from '../data/useClock';
-import { chronological, computeBlockState, currentStreak, type DayResult, type StatState } from '../engine/block';
+import { chronological, type DayResult, planStreak, type StatState } from '../engine/block';
 import { weekdayOf } from '../engine/dates';
 import { blockDay, effortForWeek, endDate } from '../engine/schedule';
 import { prescriptionsFor } from '../engine/session';
@@ -42,17 +42,10 @@ export function TodayScreen({
   const afterEnd = clock.today > endDate(block);
 
   // Streak runs across every started plan's scheduled days.
-  const allDays = new Map<string, DayResult>();
-  for (const b of data.blocks
-    .filter((x) => x.status !== 'planned')
-    .sort((a, c) => a.startDate.localeCompare(c.startDate))) {
-    const days =
-      b.id === block.id
-        ? state.days
-        : computeBlockState(b, data.sessions, exercises, clock, data.profile.windowEnd).days;
-    for (const d of days) allDays.set(d.day.date, d);
-  }
-  const streak = currentStreak([...allDays.values()], clock.today);
+  const streak = planStreak(data.blocks, data.sessions, exercises, clock, data.profile.windowEnd, {
+    blockId: block.id,
+    state,
+  });
 
   const nextFor = (stat: Stat) => state.days.find((d) => d.day.date > clock.today && d.day.stats.includes(stat))?.day;
   const nextAny = state.days.find((d) => d.day.date > clock.today && d.day.stats.length > 0)?.day;
