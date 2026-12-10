@@ -1,4 +1,19 @@
 {
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs24",
+    "predeploy": [
+      "npm --prefix \"$RESOURCE_DIR\" run build"
+    ],
+    "ignore": [
+      "node_modules",
+      "src",
+      "tsconfig.json",
+      "vite.config.ts",
+      "**/.*",
+      "*.local"
+    ]
+  },
   "firestore": {
     "rules": "firestore.rules"
   },

@@ -8,3 +8,4 @@ dev-dist
 .firebase
 firebase-debug.log
 *.tsbuildinfo
+functions/lib

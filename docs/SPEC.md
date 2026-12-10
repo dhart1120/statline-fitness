@@ -307,7 +307,8 @@ names still say "block" (`blockId`, `activeBlockId`, `Block` in code); they mean
 
 ```
 users/{uid}
-  profile: { name, windowStart ('04:00'), windowEnd ('23:59'), clockOverride? },
+  profile: { name, windowStart ('04:00'), windowEnd ('23:59'), clockOverride?,
+             reminders?: { timeZone, morning?, afternoon?, lastCall? } },   // SPEC-reminders.md
   exercises: [Exercise],             // name, type, equipment, pattern, perHand?, increment, maxLoad?
   blocks: [Plan],                    // every plan, past and future
   activeBlockId
@@ -320,6 +321,9 @@ Plan
   weeklyEffort: [3,3,3,2,2,2],
   notes?, scheduleChanges?          // [{ from, cycle }]: schedule edits that apply from a date on
   slots?, rotation?, staminaDays?   // legacy weekday schedule; kept on old documents, read by migrate()
+
+users/{uid}/pushSubscriptions/{sha256(endpoint)}   // one per device; see SPEC-reminders.md
+  endpoint, keys: { p256dh, auth }, createdAt, testRequested?, sent?: { morning?, afternoon?, lastCall? }
 
 users/{uid}/sessions/{sessionId}
   blockId, windowDate ('2026-12-07'), loggedAt, stat ('strength'|'stamina'),
@@ -413,9 +417,8 @@ that same plan week, and changing plan length rescales every week's budget.
   server runs in local mode (localStorage, no sign-in) unless `VITE_USE_CLOUD=true`, so
   development never touches real account data
 - **Scoring engine**: framework-free TS module (`src/engine/`), unit tested with Vitest
-- **Later**: Cloud Functions + Firebase Cloud Messaging for window reminders
-  (requires the Blaze plan; iOS web push requires the app installed to Home Screen,
-  iOS 16.4+)
+- **Push reminders**: a scheduled Cloud Function (Blaze plan) sends Web Push to the installed app
+  (iOS 16.4+) every half hour when a reminder is due; see [SPEC-reminders.md](SPEC-reminders.md)
 
 ---
 
@@ -431,7 +434,6 @@ that same plan week, and changing plan length rescales every week's budget.
 - Plan history
 
 ### Later
-- Push notifications (window opening / closing reminders)
 - Unlocks & achievements
 - RIR-gated bonuses
 - Equipment-max variation suggestions
