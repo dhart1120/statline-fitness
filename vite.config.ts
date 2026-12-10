@@ -13,6 +13,8 @@ export default defineConfig({
       workbox: {
         // Firebase Hosting's reserved paths (the Google sign-in handler) must reach the network.
         navigateFallbackDenylist: [/^\/__\//],
+        // Push and notification-click handlers for reminders (docs/SPEC-reminders.md).
+        importScripts: ['push-sw.js'],
       },
       manifest: {
         name: 'Statline',

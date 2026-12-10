@@ -3,6 +3,7 @@ import { cloudEnabled, currentUser, signOut } from '../data/firebase';
 import { store } from '../data/store';
 import { localDate } from '../engine/dates';
 import { testingTools } from '../flags';
+import { RemindersSettings } from './RemindersSettings';
 
 export function SettingsScreen({ data, block }: AppCtx) {
   const p = data.profile;
@@ -135,6 +136,8 @@ export function SettingsScreen({ data, block }: AppCtx) {
           </div>
         </>
       )}
+
+      <RemindersSettings profile={p} />
 
       <div className="section-label">Data</div>
       <div className="card">
